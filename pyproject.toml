@@ -1,23 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "aicmd"
-version = "0.1.0"
-description = "AI‑powered Unix‑style commands (Python implementation)"
+version = "0.2.0"
+description = "AI-powered Unix-style commands for modest hardware"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = {text = "MIT"}
+dependencies = ["typer", "httpx", "pyyaml"]
 
-# PEP 621 dependencies array
-dependencies = [
-    "typer[all]",
-    "httpx",
-    "pyyaml",
-    "fastapi",
-    "uvicorn",
-    "python-multipart"
-]
-
-[tool.setuptools]
-packages = ["aicmd", "aicmd.providers"]
+[project.optional-dependencies]
+test = ["pytest"]
 
 [project.scripts]
-aicmd = "aicmd.__main__:app"
+aicmd = "aicmd.cli:app"
+
+[tool.setuptools]
+packages = ["aicmd"]

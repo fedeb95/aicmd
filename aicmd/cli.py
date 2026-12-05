@@ -1,270 +1,143 @@
+"""aicmd: small Unix-style AI commands. Each command is a prompt; text comes from a file or stdin."""
 import sys
-import typer
-from . import configure
 from pathlib import Path
-from . import config, providers, services
+from typing import Optional
 
-app = typer.Typer(help="AI‑powered Unix‑style commands")
+import httpx
+import typer
+from typing_extensions import Annotated
 
-@app.command()
-def summarize(
-    file: Path = typer.Argument(None, help="File to read; reads stdin if omitted"),
-    provider: str = typer.Option("", help="ollama|openrouter; auto‑detect if omitted"),
-    model: str = typer.Option("", help="Model name; provider default if omitted"),
-    max_tokens: int = typer.Option(256, help="Maximum tokens for the summary"),
-    timeout: int = typer.Option(None, help="Request timeout in seconds (overrides config)")
-):
-    """Summarize input text using the selected LLM backend."""
-    # read input
-    if file is None:
-        text = sys.stdin.read()
+from . import config, llm
+
+app = typer.Typer(help="AI-powered Unix-style commands.", no_args_is_help=True, add_completion=False)
+
+# Options shared by every command
+Model = Annotated[Optional[str], typer.Option("--model", "-m", help="Model name (local: fast, smart, vision).")]
+Remote = Annotated[bool, typer.Option("--remote", "-r", help="Use the remote backend (OpenRouter) instead of the local server.")]
+MaxTokens = Annotated[int, typer.Option(help="Maximum length of the answer, in tokens.")]
+Timeout = Annotated[Optional[int], typer.Option(help="Seconds to wait for the answer.")]
+InputFile = Annotated[Optional[Path], typer.Argument(help="File to read; stdin if omitted.", exists=True, dir_okay=False)]
+
+
+def read_input(file: Optional[Path]) -> str:
+    if file is not None:
+        return file.read_text(encoding="utf-8", errors="replace")
+    if sys.stdin.isatty():
+        raise typer.BadParameter("give a file or pipe text on stdin")
+    return sys.stdin.read()
+
+
+def run(messages: list, *, model: Optional[str], remote: bool, max_tokens: int,
+        timeout: Optional[int], temperature: float = 0.2, vision: bool = False) -> None:
+    """Send *messages* to the chosen backend and stream the reply to stdout."""
+    cfg = config.load()
+    if remote:
+        if not cfg["openrouter_key"]:
+            typer.echo("aicmd: --remote needs openrouter_key in ~/.aicmd.yaml", err=True)
+            raise typer.Exit(2)
+        url, key, default_model = cfg["remote_url"], cfg["openrouter_key"], cfg["remote_model"]
     else:
-        text = file.read_text()
-
-    has_streamed = False
-    def stream_callback(chunk: str):
-        nonlocal has_streamed
-        has_streamed = True
-        sys.stdout.write(chunk)
-        sys.stdout.flush()
-
+        url, key = cfg["url"], None
+        default_model = cfg["vision_model"] if vision else cfg["model"]
     try:
-        summary = services.summarize_text(
-            text,
-            provider=provider or None,
-            model=model or None,
-            max_tokens=max_tokens,
-            timeout=timeout,
-            stream_callback=stream_callback,
-        )
-        if not has_streamed:
-            typer.echo(summary)
-        else:
-            typer.echo("") # trailing newline
-    except Exception as e:
-        typer.echo(f"[error] {str(e)}", err=True)
-        raise typer.Exit(code=1)
-
-@app.command()
-def describe(
-    image: Path = typer.Argument(..., help="Path to the image file to describe"),
-    provider: str = typer.Option("", help="ollama|openrouter; auto‑detect if omitted"),
-    model: str = typer.Option("", help="Model name; provider default if omitted"),
-    max_tokens: int = typer.Option(256, help="Maximum tokens for the description"),
-    timeout: int = typer.Option(None, help="Request timeout in seconds (overrides config)"),
-):
-    """Describe an input image using the selected LLM backend (default Moondream)."""
-    try:
-        description = services.describe_image(
-            image,
-            provider=provider or None,
-            model=model or None,
-            max_tokens=max_tokens,
-            timeout=timeout,
-        )
-        typer.echo(description)
-    except Exception as e:
-        typer.echo(f"[error] {str(e)}", err=True)
-        raise typer.Exit(code=1)
-
-@app.command()
-def rewrite(
-    style: str = typer.Argument(..., help="The style description or instructions to rewrite the text"),
-    file: Path = typer.Argument(None, help="File to read; reads stdin if omitted"),
-    provider: str = typer.Option("", help="ollama|openrouter; auto‑detect if omitted"),
-    model: str = typer.Option("", help="Model name; provider default if omitted"),
-    max_tokens: int = typer.Option(256, help="Maximum tokens for the rewritten text"),
-    timeout: int = typer.Option(None, help="Request timeout in seconds (overrides config)"),
-):
-    """Rewrite input text using a specified style/instruction."""
-    # read input
-    if file is None:
-        text = sys.stdin.read()
-    else:
-        text = file.read_text()
-
-    has_streamed = False
-    def stream_callback(chunk: str):
-        nonlocal has_streamed
-        has_streamed = True
-        sys.stdout.write(chunk)
-        sys.stdout.flush()
-
-    try:
-        rewritten = services.rewrite_text(
-            text,
-            style,
-            provider=provider or None,
-            model=model or None,
-            max_tokens=max_tokens,
-            timeout=timeout,
-            stream_callback=stream_callback,
-        )
-        if not has_streamed:
-            typer.echo(rewritten)
-        else:
-            typer.echo("") # trailing newline
-    except Exception as e:
-        typer.echo(f"[error] {str(e)}", err=True)
-        raise typer.Exit(code=1)
-
-@app.command()
-def chat(
-    chat_id: str = typer.Option("", help="Existing chat id to continue"),
-    message: str = typer.Argument(None, help="Message to send; if omitted reads stdin and sends it as the message"),
-    provider: str = typer.Option("", help="ollama|openrouter; auto‑detect if omitted"),
-    model: str = typer.Option("", help="Model name; provider default if omitted"),
-    max_tokens: int = typer.Option(256, help="Maximum tokens for the response"),
-    timeout: int = typer.Option(None, help="Request timeout in seconds (overrides config)"),
-):
-    """Send a single message in an in-memory chat and print `chatid:message` on a single line.
-
-    Reads stdin if piped. Does NOT start a REPL. Always performs a one-off turn and exits.
-    """
-    # read stdin if piped
-    stdin_text = sys.stdin.read() if not sys.stdin.isatty() else ""
-    try:
-        if message is None and stdin_text.strip():
-            message = stdin_text
-        if message is None:
-            typer.echo("[error] No message provided (pass as argument or via stdin)", err=True)
-            raise typer.Exit(code=2)
-
-        # Ensure chat exists and get id so it can be printed before streaming
-        cid = services.create_chat(chat_id or None)
-
-        has_streamed = False
-        def stream_print(chunk: str):
-            nonlocal has_streamed
-            has_streamed = True
-            # write chunk directly after the id prefix
+        started = False
+        for chunk in llm.stream(messages, url=url, model=model or default_model, api_key=key,
+                                max_tokens=max_tokens, temperature=temperature,
+                                timeout=timeout or cfg["timeout"]):
+            if not started:  # some models open with a stray space or newline
+                chunk = chunk.lstrip()
+                started = bool(chunk)
             sys.stdout.write(chunk)
             sys.stdout.flush()
-
-        # print id prefix without newline, stream will follow
-        sys.stdout.write(f"{cid}:")
-        sys.stdout.flush()
-
-        cid_returned, reply = services.send_chat_message(
-            cid,
-            message,
-            provider=provider or None,
-            model=model or None,
-            max_tokens=max_tokens,
-            timeout=timeout,
-            stream_callback=stream_print,
-        )
-
-        # If provider didn't stream, print the reply now
-        if not has_streamed:
-            sys.stdout.write(reply or "")
-            sys.stdout.flush()
-        # finish with newline
         sys.stdout.write("\n")
-        typer.echo("", nl=False)
-    except Exception as e:
-        typer.echo(f"[error] {str(e)}", err=True)
-        raise typer.Exit(code=1)
+    except llm.LLMError as e:
+        typer.echo(f"\naicmd: {e}", err=True)
+        raise typer.Exit(1)
+    except KeyboardInterrupt:
+        raise typer.Exit(130)
+
+
+def task(instruction: str, text: str) -> list:
+    # Instruction alone in the system prompt, text alone in the user message: the layout
+    # the 0.5B model followed on every task. Putting the instruction next to the text,
+    # or adding an "output only the result" rule, made it echo the input instead.
+    return [{"role": "system", "content": instruction}, {"role": "user", "content": text}]
 
 
 @app.command()
-def translate(
-    target: str = typer.Option(..., "--to", "-t", help="Target language (e.g., en, es, fr or 'English', 'Spanish')"),
-    source: str = typer.Option("", "--from", "-f", help="Source language (optional)"),
-    file: Path = typer.Argument(None, help="File to read; reads stdin if omitted"),
-    provider: str = typer.Option("", help="ollama|openrouter; auto‑detect if omitted"),
-    model: str = typer.Option("", help="Model name; provider default if omitted"),
-    max_tokens: int = typer.Option(512, help="Maximum tokens for the translation"),
-    timeout: int = typer.Option(None, help="Request timeout in seconds (overrides config)"),
-):
-    """Translate input text to the specified target language.
+def summarize(file: InputFile = None, model: Model = None, remote: Remote = False,
+              max_tokens: MaxTokens = 200, timeout: Timeout = None):
+    """Summarize text."""
+    run(task("Summarize the following text in at most three sentences, in the same language as the text. "
+             "Keep key facts and names.", read_input(file)),
+        model=model, remote=remote, max_tokens=max_tokens, timeout=timeout, temperature=0.1)
 
-    Reads stdin when no file is provided. Outputs the translated text to stdout. Supports streaming when provider supports it.
-    """
-    # read input
-    if file is None:
-        text = sys.stdin.read()
-    else:
-        text = file.read_text()
 
-    has_streamed = False
-    def stream_callback(chunk: str):
-        nonlocal has_streamed
-        has_streamed = True
-        sys.stdout.write(chunk)
-        sys.stdout.flush()
+@app.command()
+def rewrite(style: Annotated[str, typer.Argument(help="How to rewrite, e.g. 'formal', 'shorter', 'as a bullet list'.")],
+            file: InputFile = None, model: Model = None, remote: Remote = False,
+            max_tokens: MaxTokens = 512, timeout: Timeout = None):
+    """Rewrite text following a style or instruction."""
+    run(task(f"Rewrite the following text as: {style}.", read_input(file)),
+        model=model, remote=remote, max_tokens=max_tokens, timeout=timeout, temperature=0.3)
 
+
+@app.command()
+def translate(to: Annotated[str, typer.Option("--to", "-t", help="Target language, e.g. English, it, es.")],
+              file: InputFile = None, model: Model = None, remote: Remote = False,
+              max_tokens: MaxTokens = 1024, timeout: Timeout = None):
+    """Translate text."""
+    run(task(f"Translate the following text into {to}, keeping its formatting.", read_input(file)),
+        model=model, remote=remote, max_tokens=max_tokens, timeout=timeout, temperature=0.1)
+
+
+@app.command()
+def describe(image: Annotated[Path, typer.Argument(help="Image file (jpg, png, webp...).", exists=True, dir_okay=False)],
+             prompt: Annotated[str, typer.Option("--prompt", "-p", help="What to ask about the image.")] = "Describe this image in one or two sentences.",
+             model: Model = None, remote: Remote = False, max_tokens: MaxTokens = 120, timeout: Timeout = None):
+    """Describe an image (or ask something about it)."""
+    messages = [{"role": "user", "content": [{"type": "text", "text": prompt}, llm.image_part(image)]}]
+    run(messages, model=model, remote=remote, max_tokens=max_tokens, timeout=timeout, temperature=0.1, vision=True)
+
+
+@app.command()
+def ask(question: Annotated[str, typer.Argument(help="Your question. Piped stdin is added as context.")],
+        model: Model = None, remote: Remote = False, max_tokens: MaxTokens = 512, timeout: Timeout = None):
+    """Ask a question, optionally about piped text:  cat error.log | aicmd ask "what went wrong?" """
+    content = question
+    if not sys.stdin.isatty():
+        context = sys.stdin.read().strip()
+        if context:
+            content = f"{context}\n\n---\n\n{question}"
+    run([{"role": "user", "content": content}],
+        model=model, remote=remote, max_tokens=max_tokens, timeout=timeout)
+
+
+@app.command()
+def recipe(ingredients: Annotated[str, typer.Argument(help="Available ingredients, e.g. 'eggs, tomato, pasta'.")],
+           people: Annotated[Optional[int], typer.Option("--people", "-p", help="Number of servings.")] = None,
+           time: Annotated[Optional[str], typer.Option("--time", help="Time constraint, e.g. 'under 20 minutes'.")] = None,
+           lang: Annotated[Optional[str], typer.Option("--lang", help="Answer language (default: same as the ingredients).")] = None,
+           model: Model = None, remote: Remote = False, max_tokens: MaxTokens = 600, timeout: Timeout = None):
+    """Propose one recipe using only the given ingredients."""
+    request = ingredients
+    if people:
+        request += f"\nServings: {people}"
+    if time:
+        request += f"\nTime: {time}"
+    language = f"in {lang}" if lang else "in the same language as the ingredients"
+    run(task("You are a chef. Propose exactly one recipe that uses only these ingredients "
+             f"(plus water, salt, pepper and oil). Answer {language}, concisely: title, quantities, steps.", request),
+        model=model, remote=remote, max_tokens=max_tokens, timeout=timeout, temperature=0.5)
+
+
+@app.command()
+def models():
+    """List the models offered by the local server."""
+    url = config.load()["url"].rstrip("/") + "/models"
     try:
-        translated = services.translate_text(
-            text,
-            target,
-            source or None,
-            provider=provider or None,
-            model=model or None,
-            max_tokens=max_tokens,
-            timeout=timeout,
-            stream_callback=stream_callback,
-        )
-        if not has_streamed:
-            typer.echo(translated)
-        else:
-            typer.echo("")
-    except Exception as e:
-        typer.echo(f"[error] {str(e)}", err=True)
-        raise typer.Exit(code=1)
-
-
-@app.command()
-def recipe(
-    ingredients: str = typer.Argument(..., help="List of available ingredients (e.g. 'eggs, tomato, basil, pasta')"),
-    people: int = typer.Option(None, "--people", "-p", help="Number of servings"),
-    speed: str = typer.Option(None, "--speed", "-s", help="Preparation speed / constraint (e.g. 'fast', 'slow', 'under 20 min')"),
-    language: str = typer.Option("", help="Target language (e.g. 'it', 'en', 'es', 'auto') - overrides config"),
-    provider: str = typer.Option("", help="ollama|openrouter|llamaserver; auto‑detect if omitted"),
-    model: str = typer.Option("", help="Model name; provider default if omitted"),
-    max_tokens: int = typer.Option(512, help="Maximum tokens for the recipe"),
-    timeout: int = typer.Option(None, help="Request timeout in seconds (overrides config)"),
-):
-    """Generate one or more recipes from a list of available ingredients using the selected LLM backend."""
-    has_streamed = False
-    def stream_callback(chunk: str):
-        nonlocal has_streamed
-        has_streamed = True
-        sys.stdout.write(chunk)
-        sys.stdout.flush()
-
-    try:
-        result = services.recipe_from_ingredients(
-            ingredients,
-            people=people,
-            speed=speed,
-            language=(language or None) if language else None,
-            provider=provider or None,
-            model=model or None,
-            max_tokens=max_tokens,
-            timeout=timeout,
-            stream_callback=stream_callback,
-        )
-        if not has_streamed:
-            typer.echo(result)
-        else:
-            typer.echo("")
-    except Exception as e:
-        typer.echo(f"[error] {str(e)}", err=True)
-        raise typer.Exit(code=1)
-
-
-@app.command()
-def serve(
-    host: str = typer.Option("127.0.0.1", help="Bind address"),
-    port: int = typer.Option(8000, help="Port to listen on"),
-):
-    """Start the API server exposing aicmd functionalities."""
-    import uvicorn
-    typer.echo(f"Starting API server on http://{host}:{port}...")
-    uvicorn.run("aicmd.api:app", host=host, port=port, reload=True)
-
-app.add_typer(configure.app, name="configure")
-
-if __name__ == "__main__":
-    app()
+        for m in httpx.get(url, timeout=10).raise_for_status().json().get("data", []):
+            typer.echo(m["id"])
+    except httpx.HTTPError as e:
+        typer.echo(f"aicmd: cannot list models at {url}: {e}", err=True)
+        raise typer.Exit(1)
