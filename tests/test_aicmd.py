@@ -73,3 +73,18 @@ def test_remote_without_key_fails_cleanly(server):
     result = runner.invoke(cli.app, ["summarize", "--remote"], input="x")
     assert result.exit_code == 2
     assert not server
+
+
+def test_empty_reply_is_an_error(server, monkeypatch):
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, text=sse())))
+    monkeypatch.setattr(httpx, "stream", client.stream)
+    result = runner.invoke(cli.app, ["summarize"], input="x")
+    assert result.exit_code == 1
+    assert "no text" in result.output
+
+
+def test_remote_disables_reasoning(server, monkeypatch):
+    monkeypatch.setenv("AICMD_OPENROUTER_KEY", "k")
+    runner.invoke(cli.app, ["summarize", "--remote"], input="x")
+    assert server[0]["reasoning"] == {"enabled": False}
+    assert server[0]["model"] == "openrouter/free"

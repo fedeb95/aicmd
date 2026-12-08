@@ -1,0 +1,149 @@
+[
+  {
+    "model": "vision",
+    "case": "describe-cows",
+    "seconds": 2.7,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "In this image we can see two cows and a house. In the background we can see mountains and the sky."
+  },
+  {
+    "model": "vision",
+    "case": "describe-books",
+    "seconds": 2.5,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "A stack of books that says La Biblioteca Critica on the cover."
+  },
+  {
+    "model": "vision",
+    "case": "describe-read-text",
+    "seconds": 2.4,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "A stack of books with the title \"La Biblioteca Critica\" written on them."
+  },
+  {
+    "model": "remote",
+    "case": "summarize-en",
+    "seconds": 2.3,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Permaculture, coined in 1978 by Bill Mollison and David Holmgren, is a whole-systems approach to land management and settlement design inspired by natural ecosystems, applied to fields like regenerative agriculture and community resilience. It draws on earlier 20th-century ideas such as no-till farming and \"permanent agriculture,\" and spread through books like Permaculture One and the Permaculture Design Course. Though criticized for lacking rigorous methodology, some 21st-century studies support its benefits for soil quality, biodiversity, and agroecological transition."
+  },
+  {
+    "model": "remote",
+    "case": "summarize-it",
+    "seconds": 1.8,
+    "score": 0.6,
+    "failed": [
+      "< 60% of input",
+      "not_echo"
+    ],
+    "error": "",
+    "answer": "La pizza margherita nacque a Napoli nel 1889, preparata dal pizzaiolo Raffaele Esposito in onore della regina Margherita di Savoia con pomodoro, mozzarella e basilico per ricordare i colori della bandiera italiana. Alla regina piacque molto e da allora la pizza porta il suo nome. Oggi l'arte del pizzaiolo napoletano è patrimonio dell'UNESCO dal 2017 e la margherita resta la pizza più ordinata in Italia."
+  },
+  {
+    "model": "remote",
+    "case": "translate-it-en",
+    "seconds": 1.6,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Tomorrow morning we are going to the market to buy bread, cheese, and fruit. Then we will have lunch at grandma's."
+  },
+  {
+    "model": "remote",
+    "case": "translate-en-it",
+    "seconds": 1.5,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "La biblioteca apre alle nove e chiude alle sei. Per favore restituisci i libri prima di venerdì."
+  },
+  {
+    "model": "remote",
+    "case": "rewrite-formal",
+    "seconds": 1.6,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Subject: Updated Meeting Schedule and Required Materials  \n\nDear [Recipient's Name],  \n\nThis is to inform you that the meeting has been rescheduled to **Friday**. Kindly ensure that you bring the presentation slides to the meeting.  \n\nPlease let me know if you have any questions or require further clarification.  \n\nBest regards,  \n[Your Full Name]  \n[Your Position]  \n[Your Contact Information]"
+  },
+  {
+    "model": "remote",
+    "case": "rewrite-bullets",
+    "seconds": 1.4,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "* Buy milk\n* Call the dentist\n* Pay the electricity bill\n* Book the train tickets"
+  },
+  {
+    "model": "remote",
+    "case": "ask-log",
+    "seconds": 1.5,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The job failed because it could not open `/var/log/app.log` due to a \"Permission denied\" error."
+  },
+  {
+    "model": "remote",
+    "case": "ask-context",
+    "seconds": 1.9,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "42 people work in the Turin warehouse."
+  },
+  {
+    "model": "remote",
+    "case": "ask-knowledge",
+    "seconds": 2.3,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Canberra"
+  },
+  {
+    "model": "remote",
+    "case": "recipe-it",
+    "seconds": 7.7,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "**Pasta con Pomodoro, Uova e Basilico**\n\n**Ingredienti (per 2 persone):**\n*   Pasta: 200 g\n*   Pomodori: 400 g (circa 4 medi, a cubetti)\n*   Uova: 3\n*   Basilico: 1 mazzetto (foglie spezzettate)\n*   Olio extravergine d'oliva, sale, pepe\n\n**Procedimento:**\n1.  Portare a ebollizione abbondante acqua salata e cuocere la pasta per il tempo indicato sulla confezione.\n2.  Nel frattempo, scaldare un filo d'olio in una padella capiente. Aggiungere i pomodori a cubetti, salare e cuocere a fuoco medio per 10-12 minuti finché non si disfano formando un sugo denso.\n3.  Sbattere le uova in una ciotola con una presa di sale e pepe. Versarle nel sugo di pomodoro e strapazzarle delicatamente con un cucchiaio di legno per 1-2 minuti, finché sono cotte ma morbide. Spegnere il fuoco e unire metà del basilico.\n4.  Scolare la pasta direttamente nella padella con il condimento (tenendo da parte un mestolo di acqua di cottura). Mescolare a fuoco spento per amalgamare, aggiungendo acqua di cottura se serve cremosità.\n5.  Impiattare e guarnire con il basilico rimasto."
+  },
+  {
+    "model": "remote",
+    "case": "describe-cows",
+    "seconds": 9.1,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Two cows stand in a rocky alpine meadow in front of a mountain hut, with one cow lying down and the other standing."
+  },
+  {
+    "model": "remote",
+    "case": "describe-books",
+    "seconds": 16.6,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "This is a line drawing of a stack of green books on a green background. The book in the middle of the stack has the title \"LA BIBLIOTECA CRITICA\" written on its spine."
+  },
+  {
+    "model": "remote",
+    "case": "describe-read-text",
+    "seconds": 12.2,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "LA BIBLIOTECA CRITICA"
+  }
+]

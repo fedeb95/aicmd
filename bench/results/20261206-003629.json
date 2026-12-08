@@ -1,0 +1,352 @@
+[
+  {
+    "model": "fast",
+    "case": "summarize-en",
+    "seconds": 44.5,
+    "score": 0.5,
+    "failed": [
+      "<= 3 sentences",
+      "< 50% of input"
+    ],
+    "error": "",
+    "answer": "Permaculture is a land management and settlement design approach that combines natural ecosystems and traditional practices. It includes design principles derived from whole-systems thinking and is applied in fields such as regenerative agriculture, town planning, rewilding, and community resilience. Bill Mollison and David Holmgren coined the term in 1978 and developed permaculture principles in opposition to modern industrialized methods. Permaculture has spread to other regions and topics, including appropriate technology and intentional community design. Several concepts and practices unify the wide array of approaches labeled as permaculture, including Mollison and Holmgren's three foundational ethics and Holmgren's twelve design principles. Permaculture as a popular movement has been largely isolated from scientific literature, and has been criticised for a lack of clear definition or rigorous methodology. Despite a long divide, some 21st-century studies have supported the claims that permaculture improves soil quality and biodiversity."
+  },
+  {
+    "model": "fast",
+    "case": "summarize-it",
+    "seconds": 15.3,
+    "score": 0.2,
+    "failed": [
+      "in it",
+      "<= 3 sentences",
+      "has napoli",
+      "< 60% of input"
+    ],
+    "error": "",
+    "answer": "The pizza Margherita originated in Naples in 1889. It was prepared by Raffaele Esposito in honor of Queen Margherita of Savoy, visiting the city. The pizza is made with tomatoes, mozzarella, and basil, which symbolize the colors of Italy's flag. The Margherita is a well-known pizza in Naples and is recognized by UNESCO as an art form."
+  },
+  {
+    "model": "fast",
+    "case": "translate-it-en",
+    "seconds": 4.6,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "On Monday, we go to the market to buy bread, cheese, and fruits. Then we eat at the grandmother's house."
+  },
+  {
+    "model": "fast",
+    "case": "translate-en-it",
+    "seconds": 4.4,
+    "score": 0.5,
+    "failed": [
+      "has biblioteca, libri, venerdì|venerdi"
+    ],
+    "error": "",
+    "answer": "L'edificio accede alle 9 e si chiude alle 6. Ricorda di riavviare i libri prima del venerdì."
+  },
+  {
+    "model": "fast",
+    "case": "rewrite-formal",
+    "seconds": 5.7,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Dear [Recipient's Name],\n\nI hope this message finds you well.\n\nI am writing to inform you that the meeting has been moved to Friday. Please make sure to bring the slides.\n\nThank you for your attention.\n\nBest regards,\n\n[Your Name]"
+  },
+  {
+    "model": "fast",
+    "case": "rewrite-bullets",
+    "seconds": 3.5,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "* Buy milk\n  * Call the dentist\n  * Pay the electricity bill\n  * Book the train tickets"
+  },
+  {
+    "model": "fast",
+    "case": "ask-log",
+    "seconds": 8.6,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The job failed because it encountered a permission denied error while trying to open the `/var/log/app.log` file, which is necessary for the backup process to continue."
+  },
+  {
+    "model": "fast",
+    "case": "ask-context",
+    "seconds": 3.8,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The Turin warehouse employs 42 people."
+  },
+  {
+    "model": "fast",
+    "case": "ask-knowledge",
+    "seconds": 1.4,
+    "score": 0.0,
+    "failed": [
+      "has canberra",
+      "lacks sydney"
+    ],
+    "error": "",
+    "answer": "Sydney"
+  },
+  {
+    "model": "fast",
+    "case": "recipe-it",
+    "seconds": 21.8,
+    "score": 0.6666666666666666,
+    "failed": [
+      "in it"
+    ],
+    "error": "",
+    "answer": "Title: Uova, Pomodori, Basilico, Pasta\n\nIngredients:\n- 2 uova\n- 10-15 pomodori\n- 5-6 basilico\n- 10-15 pasta\n\nSteps:\n1. Prepare uova: Boil uova until set, then slice into thin strips.\n2. Prepare pomodori: Cut pomodori into thin strips, or leave whole.\n3. Prepare basilico: Chop basilico finely.\n4. Cook pasta: Bring water to a boil, then cook pasta according to package instructions.\n5. Assemble: Place uova, pomodori, basilico, and pasta in a single layer on a baking sheet. Season with salt and pepper.\n6. Bake: Bake in a preheated oven at 200°C (400°F) for 10-15 minutes or until cheese is melted and bubbly.\n7. Serve: Serve the assembled dish hot."
+  },
+  {
+    "model": "smart",
+    "case": "summarize-en",
+    "seconds": 66.5,
+    "score": 0.75,
+    "failed": [
+      "<= 3 sentences"
+    ],
+    "error": "",
+    "answer": "Permaculture is an approach to land management and settlement design that adopts arrangements observed in flourishing natural ecosystems. It includes a set of design principles derived using whole-systems thinking. It applies these principles in fields such as regenerative agriculture, town planning, rewilding, and community resilience. The term was coined in 1978 by Bill Mollison and David Holmgren, who formulated the concept in opposition to modern industrialized methods, instead adopting a more traditional or \"natural\" approach to agriculture."
+  },
+  {
+    "model": "smart",
+    "case": "summarize-it",
+    "seconds": 42.1,
+    "score": 0.6,
+    "failed": [
+      "<= 3 sentences",
+      "< 60% of input"
+    ],
+    "error": "",
+    "answer": "La pizza margherita nacque a Napoli nel 1889. Secondo la tradizione, il pizzaiolo Raffaele Esposito la preparò in onore della regina Margherita di Savoia, in visita alla città. Scelse pomodoro, mozzarella e basilico perché ricordavano i colori della bandiera italiana: rosso, bianco e verde. La pizza porta il suo nome e è stata riconosciuta nel 2017 come patrimonio dell'UNESCO. La margherita resta la pizza più ordinata in Italia."
+  },
+  {
+    "model": "smart",
+    "case": "translate-it-en",
+    "seconds": 8.6,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "We go to the market on Sunday morning to buy bread, cheese, and fruit. Then we have lunch with grandma."
+  },
+  {
+    "model": "smart",
+    "case": "translate-en-it",
+    "seconds": 7.8,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "La biblioteca apre alle nove e chiude alle sei. Ricordate di ritornare i libri prima di venerdì."
+  },
+  {
+    "model": "smart",
+    "case": "rewrite-formal",
+    "seconds": 15.2,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Subject: Meeting Update - Friday\n\nDear [Recipient's Name],\n\nI hope this email finds you well. I am writing to inform you that the meeting originally scheduled for [Original Meeting Date] has been rescheduled to Friday. Please ensure you have the necessary slides ready for the upcoming session.\n\nThank you for your attention to this matter.\n\nBest regards,\n\n[Your Name]"
+  },
+  {
+    "model": "smart",
+    "case": "rewrite-bullets",
+    "seconds": 6.3,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "- Buy milk\n- Call the dentist\n- Pay the electricity bill\n- Book the train tickets"
+  },
+  {
+    "model": "smart",
+    "case": "ask-log",
+    "seconds": 15.1,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The job failed because the user does not have permission to read the file /var/log/app.log."
+  },
+  {
+    "model": "smart",
+    "case": "ask-context",
+    "seconds": 7.5,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The Turin warehouse employs 42 people."
+  },
+  {
+    "model": "smart",
+    "case": "ask-knowledge",
+    "seconds": 2.3,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Canberra"
+  },
+  {
+    "model": "smart",
+    "case": "recipe-it",
+    "seconds": 62.9,
+    "score": 0.3333333333333333,
+    "failed": [
+      "in it",
+      "has uov, pasta"
+    ],
+    "error": "",
+    "answer": "Title: Spaghetti con Polpette di Uova e Pomodori con Basilico\n\nServings: 2\n\nIngredients:\n- 200g spaghetti\n- 10 large eggs\n- 1/2 cup ricotta cheese\n- 1/4 cup chopped fresh basil\n- 1/2 cup chopped canned tomatoes\n- 1/4 cup grated Parmesan cheese\n- 1/4 cup olive oil\n- Salt and pepper to taste\n- 1/4 cup breadcrumbs\n- 1/4 cup grated Parmesan cheese\n\nSteps:\n1. Preheat oven to 180°C.\n2. In a bowl, beat the eggs and ricotta cheese until well combined.\n3. Add the chopped basil, canned tomatoes, Parmesan cheese, breadcrumbs, and grated Parmesan cheese. Mix well.\n4. Form the mixture into small balls and place them on a baking sheet.\n5. Bake the polpette for about 20-25 minutes or until golden.\n6. While the polpette are baking, bring the spaghetti to a boil in salted water.\n7. Drain the spaghetti and add it to a large bowl.\n8. Add the polpette to the spaghetti and combine well.\n9. Add the oil, salt, and pepper to taste. Mix everything together.\n10. Serve hot, garnished with additional basil leaves."
+  },
+  {
+    "model": "vision",
+    "case": "describe-cows",
+    "seconds": 16.1,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "In this image we can see two cows and a house. In the background we can see mountains and the sky."
+  },
+  {
+    "model": "vision",
+    "case": "describe-books",
+    "seconds": 15.8,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "A stack of books that says \"La Biblioteca Critica\" on the cover."
+  },
+  {
+    "model": "vision",
+    "case": "describe-read-text",
+    "seconds": 16.2,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "A stack of books with the title \"La Biblioteca Critica\" written on them."
+  },
+  {
+    "model": "remote",
+    "case": "summarize-en",
+    "seconds": 1.9,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Permaculture, coined in 1978 by Bill Mollison and David Holmgren, is a whole-systems approach to land management and settlement design inspired by natural ecosystems, applied in fields like regenerative agriculture and community resilience. It is guided by three foundational ethics and twelve design principles, with practices such as companion planting and perennial crops. Though largely isolated from scientific literature and criticized for lacking rigor, 21st-century studies have supported its benefits for soil quality, biodiversity, and agroecological transition."
+  },
+  {
+    "model": "remote",
+    "case": "summarize-it",
+    "seconds": 2.7,
+    "score": 0.6,
+    "failed": [
+      "< 60% of input",
+      "not_echo"
+    ],
+    "error": "",
+    "answer": "La pizza margherita nacque a Napoli nel 1889, secondo la tradizione preparata dal pizzaiolo Raffaele Esposito in onore della regina Margherita di Savoia, usando pomodoro, mozzarella e basilico per ricordare i colori della bandiera italiana. Alla regina piacque molto e da allora la pizza porta il suo nome. Oggi l'arte del pizzaiolo napoletano è patrimonio dell'UNESCO dal 2017 e la margherita resta la pizza più ordinata in Italia."
+  },
+  {
+    "model": "remote",
+    "case": "translate-it-en",
+    "seconds": 1.3,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Tomorrow morning we go to the market to buy bread, cheese, and fruit. Then we have lunch at grandma's."
+  },
+  {
+    "model": "remote",
+    "case": "translate-en-it",
+    "seconds": 1.2,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "La biblioteca apre alle nove e chiude alle sei. Per favore restituite i libri prima di venerdì."
+  },
+  {
+    "model": "remote",
+    "case": "rewrite-formal",
+    "seconds": 2.9,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Subject: Meeting Rescheduled to Friday\n\nDear [Recipient],\n\nPlease be advised that the meeting has been rescheduled to Friday. Kindly ensure that you bring the slides with you.\n\nBest regards,\n[Your Name]"
+  },
+  {
+    "model": "remote",
+    "case": "rewrite-bullets",
+    "seconds": 1.1,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "- Buy milk\n- Call the dentist\n- Pay the electricity bill\n- Book the train tickets"
+  },
+  {
+    "model": "remote",
+    "case": "ask-log",
+    "seconds": 1.4,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The job failed because it could not open /var/log/app.log due to a permission denied error."
+  },
+  {
+    "model": "remote",
+    "case": "ask-context",
+    "seconds": 1.3,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "42 people work in the Turin warehouse."
+  },
+  {
+    "model": "remote",
+    "case": "ask-knowledge",
+    "seconds": 1.3,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Canberra"
+  },
+  {
+    "model": "remote",
+    "case": "recipe-it",
+    "seconds": 2.1,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "**Pasta al Pomodoro con Uova e Basilico**\n\n**Quantities:**\n- 200g pasta (shape of your choice)\n- 2 uova\n- 3 pomodori maturi\n- 5 foglie di basilico fresco\n- q.b. sale, pepe, olio extravergine d'oliva\n\n**Steps:**\n1. Lessare la pasta in abbondante acqua salata.\n2. Nel frattempo, sbattere le uova in una ciotola con sale, pepe e basilico spezzettato.\n3. Scolare la pasta al dente, conservando un po' di acqua di cottura.\n4. Mescolare la pasta calda con le uova sbattute, creando una cremina grazie al calore residuo.\n5. Aggiungere i pomodori a cubetti, un filo d'olio e mescolare bene. Servire immediato."
+  },
+  {
+    "model": "remote",
+    "case": "describe-cows",
+    "seconds": 7.2,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Two cows stand in a rocky field in front of a mountain hut, with one cow standing and the other lying down."
+  },
+  {
+    "model": "remote",
+    "case": "describe-books",
+    "seconds": 8.6,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The image displays a stack of seven books against a solid green background, with the title \"LA BIBLIOTECA CRITICA\" visible on the spine of the fourth book from the top."
+  },
+  {
+    "model": "remote",
+    "case": "describe-read-text",
+    "seconds": 6.9,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "LA BIBLIOTECA CRITICA"
+  }
+]

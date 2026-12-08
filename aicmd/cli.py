@@ -36,22 +36,28 @@ def run(messages: list, *, model: Optional[str], remote: bool, max_tokens: int,
             typer.echo("aicmd: --remote needs openrouter_key in ~/.aicmd.yaml", err=True)
             raise typer.Exit(2)
         url, key, default_model = cfg["remote_url"], cfg["openrouter_key"], cfg["remote_model"]
+        # openrouter/free may route to a reasoning model, whose hidden reasoning would use up
+        # max_tokens before any answer appears; these short tasks don't need it.
+        extra = {"reasoning": {"enabled": False}}
     else:
-        url, key = cfg["url"], None
+        url, key, extra = cfg["url"], None, None
         default_model = cfg["vision_model"] if vision else cfg["model"]
+    started = False
     try:
-        started = False
         for chunk in llm.stream(messages, url=url, model=model or default_model, api_key=key,
                                 max_tokens=max_tokens, temperature=temperature,
-                                timeout=timeout or cfg["timeout"]):
+                                timeout=timeout or cfg["timeout"], extra=extra):
             if not started:  # some models open with a stray space or newline
                 chunk = chunk.lstrip()
                 started = bool(chunk)
             sys.stdout.write(chunk)
             sys.stdout.flush()
+        if not started:
+            raise llm.LLMError("the model returned no text (if it reasons before answering, "
+                               "raise --max-tokens)")
         sys.stdout.write("\n")
     except llm.LLMError as e:
-        typer.echo(f"\naicmd: {e}", err=True)
+        typer.echo(("\n" if started else "") + f"aicmd: {e}", err=True)
         raise typer.Exit(1)
     except KeyboardInterrupt:
         raise typer.Exit(130)

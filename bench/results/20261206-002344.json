@@ -1,0 +1,361 @@
+[
+  {
+    "model": "fast",
+    "case": "summarize-en",
+    "seconds": 45.5,
+    "score": 0.5,
+    "failed": [
+      "<= 3 sentences",
+      "< 50% of input"
+    ],
+    "error": "",
+    "answer": "Permaculture is a land management and settlement design approach that combines natural ecosystems and whole-systems thinking. It includes principles derived from the concept of \"permanent agriculture\" and is used in fields such as regenerative agriculture, town planning, rewilding, and community resilience. Bill Mollison and David Holmgren coined the term in 1978 and developed permaculture principles in opposition to modern industrialized methods. Permaculture has spread to other regions and topics such as appropriate technology and intentional community design. Several concepts and practices unify the wide array of approaches labeled as permaculture, including Mollison and Holmgren's three foundational ethics and Holmgren's twelve design principles. Permaculture as a popular movement has been largely isolated from scientific literature, and has been criticised for a lack of clear definition or rigorous methodology. Despite a long divide, some 21st-century studies have supported the claims that permaculture improves soil quality and biodiversity and has identified"
+  },
+  {
+    "model": "fast",
+    "case": "summarize-it",
+    "seconds": 18.1,
+    "score": 0.2,
+    "failed": [
+      "in it",
+      "<= 3 sentences",
+      "has napoli",
+      "< 60% of input"
+    ],
+    "error": "",
+    "answer": "The Margherita pizza, a traditional Italian dish, was invented in Naples in 1889 by Raffaele Esposito. It was named after Queen Margherita of Savoy, who visited the city in 1888. The pizza is made with tomatoes, mozzarella cheese, and basil leaves, which are believed to have originated from the colors of the Italian flag. Today, the Margherita pizza is recognized as a UNESCO World Heritage site and is still one of the most popular pizza dishes in Italy."
+  },
+  {
+    "model": "fast",
+    "case": "translate-it-en",
+    "seconds": 3.9,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "On Monday, we go to the market to buy bread, cheese, and fruits. Then we eat at the grandmother's house."
+  },
+  {
+    "model": "fast",
+    "case": "translate-en-it",
+    "seconds": 4.2,
+    "score": 0.5,
+    "failed": [
+      "has biblioteca, libri, venerdì|venerdi"
+    ],
+    "error": "",
+    "answer": "L'edificio accede alle 9 e si chiude alle 6. Ricorda di ritrovare i libri prima del sabato."
+  },
+  {
+    "model": "fast",
+    "case": "rewrite-formal",
+    "seconds": 6.3,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Subject: Meeting Rescheduled for Friday\n\nDear [Recipient's Name],\n\nI hope this message finds you well.\n\nI am writing to inform you that the meeting has been moved to Friday. Please prepare the slides for the meeting.\n\nThank you for your understanding.\n\nBest regards,\n\n[Your Name]"
+  },
+  {
+    "model": "fast",
+    "case": "rewrite-bullets",
+    "seconds": 3.3,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "- Buy milk\n- Call the dentist\n- Pay the electricity bill\n- Book the train tickets"
+  },
+  {
+    "model": "fast",
+    "case": "ask-log",
+    "seconds": 8.6,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The job failed because it encountered a permission denied error while trying to open the `/var/log/app.log` file, which is necessary for the backup job to function properly."
+  },
+  {
+    "model": "fast",
+    "case": "ask-context",
+    "seconds": 4.3,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Based on the information provided, the Turin warehouse employs 42 people."
+  },
+  {
+    "model": "fast",
+    "case": "ask-knowledge",
+    "seconds": 1.4,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Canberra"
+  },
+  {
+    "model": "fast",
+    "case": "recipe-it",
+    "seconds": 20.0,
+    "score": 0.6666666666666666,
+    "failed": [
+      "in it"
+    ],
+    "error": "",
+    "answer": "**Recipe: Tomato Basil Pasta with Uova and Pomodori**\n\n**Ingredients:**\n- 200g pasta (spaghetti, penne, or any type)\n- 250g fresh uova (or leftover egg)\n- 250g fresh basil (fresh basil leaves)\n- 1 bunch of fresh parsley (fresh parsley leaves)\n- Salt and pepper to taste\n- Olive oil for cooking\n\n**Steps:**\n1. Cook pasta according to package instructions until al dente.\n2. While pasta is cooking, heat olive oil in a large pot.\n3. Add uova, basil, and parsley to the pot. Season with salt and pepper.\n4. Cook the uova in the heat for about 3-4 minutes, until they are cooked through and slightly browned.\n5. Drain the pasta and toss with the basil and parsley.\n6. Serve hot and enjoy!"
+  },
+  {
+    "model": "smart",
+    "case": "summarize-en",
+    "seconds": 93.0,
+    "score": 0.75,
+    "failed": [
+      "<= 3 sentences"
+    ],
+    "error": "",
+    "answer": "Permaculture is an approach to land management and settlement design that adopts arrangements observed in flourishing natural ecosystems. It includes a set of design principles derived using whole-systems thinking. It applies these principles in fields such as regenerative agriculture, town planning, rewilding, and community resilience. The term was coined in 1978 by Bill Mollison and David Holmgren, who formulated the concept in opposition to modern industrialized methods, instead adopting a more traditional or \"natural\" approach to agriculture. Mollison and Holmgren's work from the 1970s and 1980s led to several books, starting with Permaculture One in 1978, and to the development of the \"Permaculture Design Course\" which has been one of the main methods of diffusion of permacultural ideas. Permaculture as a popular movement has been largely isolated from scientific literature, and has been criticised for a lack of clear definition"
+  },
+  {
+    "model": "smart",
+    "case": "summarize-it",
+    "seconds": 41.2,
+    "score": 0.6,
+    "failed": [
+      "<= 3 sentences",
+      "< 60% of input"
+    ],
+    "error": "",
+    "answer": "La pizza margherita nacque a Napoli nel 1889. Secondo la tradizione, il pizzaiolo Raffaele Esposito la preparò in onore della regina Margherita di Savoia, in visita alla città. Scelse pomodoro, mozzarella e basilico perché ricordavano i colori della bandiera italiana: rosso, bianco e verde. La pizza porta il suo nome e è stata riconosciuta nel 2017 come patrimonio dell'UNESCO. La margherita resta la pizza più ordinata in Italia."
+  },
+  {
+    "model": "smart",
+    "case": "translate-it-en",
+    "seconds": 8.6,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "We go to the market on Sunday morning to buy bread, cheese, and fruit. Then we have lunch with grandma."
+  },
+  {
+    "model": "smart",
+    "case": "translate-en-it",
+    "seconds": 7.8,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "La biblioteca apre alle nove e chiude alle sei. Ricordate di ritornare i libri prima di venerdì."
+  },
+  {
+    "model": "smart",
+    "case": "rewrite-formal",
+    "seconds": 13.2,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Subject: Meeting Update - Friday\n\nHi [Recipient's Name],\n\nI hope this email finds you well. The meeting originally scheduled for [Original Meeting Date] has been rescheduled to Friday. Please ensure you have the necessary slides ready for the upcoming session.\n\nThank you for your attention.\n\nBest regards,\n\n[Your Name]"
+  },
+  {
+    "model": "smart",
+    "case": "rewrite-bullets",
+    "seconds": 6.3,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "- Buy milk\n- Call the dentist\n- Pay the electricity bill\n- Book the train tickets"
+  },
+  {
+    "model": "smart",
+    "case": "ask-log",
+    "seconds": 17.0,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The job failed because the backup script attempted to open `/var/log/app.log`, but the user running the script does not have permission to read that file."
+  },
+  {
+    "model": "smart",
+    "case": "ask-context",
+    "seconds": 7.5,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The Turin warehouse employs 42 people."
+  },
+  {
+    "model": "smart",
+    "case": "ask-knowledge",
+    "seconds": 2.3,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Canberra"
+  },
+  {
+    "model": "smart",
+    "case": "recipe-it",
+    "seconds": 43.8,
+    "score": 0.3333333333333333,
+    "failed": [
+      "in it",
+      "has uov, pasta"
+    ],
+    "error": "",
+    "answer": "**Pesto Pasta with Tomato Basil**\n\n**Servings:** 2\n\n**Ingredients:**\n- 1 cup fresh basil leaves\n- 4 cups cherry tomatoes, halved\n- 1/2 cup freshly grated Parmesan cheese\n- 2 garlic cloves, minced\n- 1/2 cup olive oil\n- Salt and pepper to taste\n\n**Steps:**\n1. In a food processor or blender, combine the basil leaves, cherry tomatoes, Parmesan cheese, garlic, olive oil, salt, and pepper.\n2. Process until smooth, then add more water if the mixture is too thick.\n3. Taste and adjust seasoning if necessary.\n4. Cook pasta according to package instructions. Drain and set aside.\n5. In a large bowl, combine the drained pasta with the pesto.\n6. Toss well until the pasta is coated in the pesto.\n7. Serve hot, garnished with additional basil leaves and Parmesan cheese if desired."
+  },
+  {
+    "model": "vision",
+    "case": "describe-cows",
+    "seconds": 1.6,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "In this image we can see cows, rocks, house and mountains."
+  },
+  {
+    "model": "vision",
+    "case": "describe-books",
+    "seconds": 15.7,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "A stack of books that says \"La Biblioteca Critica\" on the cover."
+  },
+  {
+    "model": "vision",
+    "case": "describe-read-text",
+    "seconds": 16.4,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "A stack of books with the title \"La Biblioteca Critica\" written on them."
+  },
+  {
+    "model": "remote",
+    "case": "summarize-en",
+    "seconds": 2.0,
+    "score": 0.0,
+    "failed": [
+      "<= 3 sentences",
+      "has mollison|holmgren",
+      "< 50% of input",
+      "not_echo"
+    ],
+    "error": "",
+    "answer": ""
+  },
+  {
+    "model": "remote",
+    "case": "summarize-it",
+    "seconds": 2.5,
+    "score": 0.0,
+    "failed": [
+      "in it",
+      "<= 3 sentences",
+      "has napoli",
+      "< 60% of input",
+      "not_echo"
+    ],
+    "error": "",
+    "answer": ""
+  },
+  {
+    "model": "remote",
+    "case": "translate-it-en",
+    "seconds": 2.1,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Tomorrow morning we are going to the market to buy bread, cheese, and fruit. Then we are having lunch at Grandma’s."
+  },
+  {
+    "model": "remote",
+    "case": "translate-en-it",
+    "seconds": 3.8,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "La biblioteca apre alle nove e chiude alle diciotto. Per favore, restituisci i libri prima di venerdì."
+  },
+  {
+    "model": "remote",
+    "case": "rewrite-formal",
+    "seconds": 2.7,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Subject: Meeting Rescheduled to Friday – Slides Required  \n\nDear [Recipient’s Name],\n\nI hope you are well. I am writing to inform you that the meeting has been rescheduled to **Friday, [date]**, at the originally agreed‑upon time.  \n\nPlease ensure that you bring the presentation slides to the meeting.\n\nThank you for your attention to this matter. I look forward to your participation.\n\nBest regards,  \n[Your Name]  \n[Your Position]  \n[Your Contact Information]"
+  },
+  {
+    "model": "remote",
+    "case": "rewrite-bullets",
+    "seconds": 7.8,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "- Buy milk\n- Call the dentist\n- Pay the electricity bill\n- Book the train tickets"
+  },
+  {
+    "model": "remote",
+    "case": "ask-log",
+    "seconds": 7.4,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The backup job failed because it could not open `/var/log/app.log` due to a permission denied error."
+  },
+  {
+    "model": "remote",
+    "case": "ask-context",
+    "seconds": 1.3,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "According to the update, the warehouse in Turin employs **42** people.\n\n**Answer:** 42"
+  },
+  {
+    "model": "remote",
+    "case": "ask-knowledge",
+    "seconds": 1.8,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Canberra"
+  },
+  {
+    "model": "remote",
+    "case": "recipe-it",
+    "seconds": 9.4,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Pasta al pomodoro con uova e basilico  \nIngredienti (2 porzioni):  \n- Pasta 200 g  \n- Pomodori maturi 300 g (≈3 medi), tagliati a cubetti  \n- Uova 2  \n- Basilico fresco 8‑10 foglie, spezzettate  \n- Olio extravergine d’oliva 2 cucchiai  \n- Sale q.b.  \n- Pepe nero q.b.  \n- Acqua per la cottura  \n\nProcedimento:  \n1. Portare a ebollizione abbondante acqua salata e cuocere la pasta al dente secondo i tempi indicati.  \n2. In una padella capiente scaldare l’olio, aggiungere i pomodori e cuocere 5‑7 minuti finché si disfano, salare e pepare.  \n3. Unire il basilico e spegnere il fuoco.  \n4. In una ciotola sbattere le uova con un pizzico di sale e pepe.  \n5. Scolare la pasta tenendo da parte un mestolo di acqua di cottura; versare la pasta nella padella con il sugo, mescolare bene.  \n6. Togliere la padella dal fuoco, versare le uova sbattute sulla pasta e mescolare rapidamente, aggiungendo un po’ d’acqua di cottura se serve per ottenere una crema liscia.  \n7. Servire subito, guarnendo con eventuali foglie di basilico intere."
+  },
+  {
+    "model": "remote",
+    "case": "describe-cows",
+    "seconds": 6.3,
+    "score": 0.0,
+    "failed": [
+      "has cow|cattle"
+    ],
+    "error": "",
+    "answer": ""
+  },
+  {
+    "model": "remote",
+    "case": "describe-books",
+    "seconds": 19.0,
+    "score": 0.0,
+    "failed": [
+      "has book"
+    ],
+    "error": "",
+    "answer": ""
+  },
+  {
+    "model": "remote",
+    "case": "describe-read-text",
+    "seconds": 6.9,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "LA BIBLIOTECA CRITICA"
+  }
+]

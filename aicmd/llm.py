@@ -47,8 +47,10 @@ def stream(
     max_tokens: int = 256,
     temperature: float = 0.2,
     timeout: float = 600,
+    extra: Optional[dict] = None,
 ) -> Iterator[str]:
-    """Send a chat request and yield the reply as it is generated."""
+    """Send a chat request and yield the reply as it is generated.
+    *extra* is merged into the request body (backend-specific options)."""
     headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
     payload = {
         "model": model,
@@ -56,6 +58,7 @@ def stream(
         "max_tokens": max_tokens,
         "temperature": temperature,
         "stream": True,
+        **(extra or {}),
     }
     endpoint = url.rstrip("/") + "/chat/completions"
     try:
