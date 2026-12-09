@@ -1,114 +1,249 @@
 # aicmd
 
-Small Unix-style AI commands for modest hardware. Each command is one prompt sent to an
-OpenAI-compatible server; text comes from a file or stdin, the answer streams to stdout.
-
-Tested on an Intel Celeron J4125 (4 cores, no AVX, 8 GB RAM, no GPU).
-
-## Commands
+AI commands for the terminal that run on your own computer, even an old or cheap one: no
+GPU, no cloud account, no data leaving the machine.
 
 ```bash
-aicmd summarize notes.txt                    # or: cat notes.txt | aicmd summarize
-aicmd rewrite "formal email" draft.txt
-aicmd translate --to English letter.txt
-aicmd describe photo.jpg                     # or: -p "how many cows are there?"
-cat error.log | aicmd ask "what went wrong?"
-aicmd recipe "eggs, tomato, basil, pasta" -p 2 --time "under 20 minutes"
-aicmd models                                 # models offered by the local server
+aicmd summarize report.txt
+echo "Buongiorno a tutti" | aicmd translate --to English
+journalctl -p err -b | aicmd ask "what went wrong?"
+aicmd describe photo.jpg
 ```
 
-Options on every command: `-m/--model` (local: `fast`, `smart`, `vision`), `-r/--remote`
-(use OpenRouter instead of the local server), `--max-tokens`, `--timeout`; on text commands,
-`--cut` (see below).
+Each command sends one request to a small language model running locally, and prints the
+answer as it is written. Text comes from a file or from a pipe, so aicmd fits in ordinary
+shell pipelines. When a task is too hard or too long for a small local model, `-r` sends
+it to a free online model instead.
 
-### Long input
+aicmd is built and tested on an Intel Celeron J4125: 4 cores, no AVX, 8 GB of RAM, no GPU.
+Faster machines simply get faster answers.
 
-The local models read about 4,000 tokens at a time (roughly 10-16 KB of text), and slowly:
-a full context takes about 3 minutes with `fast`. Longer input is split at paragraph or
-line breaks into parts that fit, and handled the way each command needs:
+## Install
 
-| command | long input |
-|---|---|
-| `translate`, `rewrite` | each part in turn; the results are printed in order, so nothing is lost |
-| `summarize` | each part is summarized, then the summaries are summarized |
-| `ask` | the question is asked of each part; each answer is printed as soon as it is ready, under the line range it covers |
-
-Progress and a time estimate go to stderr. Reading costs about 3 minutes per part with
-`fast`, so a 200 KB log takes an hour or more. For long input, filter it first, use `--remote`,
-or add `--cut` to read only the part that fits: the start of the text, or the end for `ask`,
-where piped text is usually a log whose latest lines matter most.
+You need Linux on a 64-bit Intel or AMD processor, with systemd (most distributions),
+`curl`, `tar` and Python 3.10 or newer with `venv`. Plan for about 2.5 GB of disk space
+and 2 GB of free RAM.
 
 ```bash
-journalctl -p err -b | aicmd ask "what went wrong?"     # errors since boot: one part, ~1.5 min
-journalctl -b | aicmd ask "any errors?" --cut           # only the latest lines
-journalctl -b | aicmd ask "any errors?" -r              # all of it, on OpenRouter
-```
-
-An empty pipe is an error, so a chain such as `... | aicmd ask "x" | aicmd ask "y"` stops
-when an earlier command fails instead of asking the question without its context.
-
-## Quick setup
-
-Requirements: Linux x86_64 with systemd, `curl`, `tar`, Python 3.10+ with `venv`,
-about 2.5 GB of free disk and 2 GB of free RAM.
-
-```bash
-git clone git@github.com:fedeb95/aicmd.git && cd aicmd
+git clone https://github.com/fedeb95/aicmd.git
+cd aicmd
 ./setup.sh
 ```
 
-The script, safe to re-run:
+The setup takes a few minutes, most of it downloading about 2.2 GB of models. It installs
+the `aicmd` command and a small background service, `llama-server`, which runs the models
+and starts by itself at every login. It is safe to run again: it skips what is already
+done. See [What setup.sh does](#what-setupsh-does) for the details.
+
+When it ends, try:
+
+```bash
+echo "Buongiorno a tutti" | aicmd translate --to English
+```
+
+If the shell says `aicmd: command not found`, add `~/.local/bin` to your `PATH` (setup
+prints a note when it is missing), then open a new terminal.
+
+You also get a chat page in the browser, with image upload, at http://localhost:8080.
+
+## Commands
+
+| Command | What it does | Example |
+|---|---|---|
+| `summarize` | summarizes a text in a few sentences | `aicmd summarize notes.txt` |
+| `translate` | translates a text | `aicmd translate --to Italian letter.txt` |
+| `rewrite` | rewrites a text in another style | `aicmd rewrite "formal email" draft.txt` |
+| `ask` | answers a question, about piped text if any | `cat error.log \| aicmd ask "what went wrong?"` |
+| `explain` | explains a command, an error, a term, a file | `aicmd explain "chmod +x run.sh"` |
+| `describe` | describes an image, or answers about it | `aicmd describe photo.jpg -p "how many cows?"` |
+| `recipe` | proposes a recipe from your ingredients | `aicmd recipe "eggs, tomato, pasta" -p 2` |
+| `models` | lists the local models | `aicmd models` |
+
+Text commands read a file if you give one, or else what is piped in:
+`cat notes.txt | aicmd summarize` is the same as `aicmd summarize notes.txt`. The answer
+goes to standard output, so it can be saved or piped on:
+`aicmd translate --to English it.txt > en.txt`.
+
+Run `aicmd <command> --help` for all its options. The common ones:
+
+| Option | Meaning |
+|---|---|
+| `-m fast`, `-m smart` | which local model to use (`fast` is the default) |
+| `-r`, `--remote` | use a free online model instead (see [Online models](#online-models-optional)) |
+| `--max-tokens N` | maximum length of the answer |
+| `--timeout S` | seconds to wait before giving up |
+| `--cut` | text commands: for long input, read only the part that fits (see [Long input](#long-input)) |
+| `--lang Italian` | `explain` and `recipe`: the answer language |
+
+## What to expect
+
+Small models are fast enough to be useful on weak hardware, but they make mistakes. On the
+J4125, with a short text:
+
+| Model | Typical wait | Good at | Weak at |
+|---|---|---|---|
+| `fast` (default) | 5-45 s | translating into English, rewriting, answering questions about a given text or log, explaining common commands and errors | keeping summaries short, translating into other languages, general knowledge, rare details |
+| `smart` (`-m smart`) | 10-70 s | all of the above, plus translating into other languages and general knowledge | keeping summaries short; still invents details now and then |
+| image model (used by `describe`) | about 20 s per image | saying what is in a photo, reading large text in it | small details |
+| online (`-r`) | 2-5 s | almost everything | needs internet; your text goes to an outside service |
+
+A rule of thumb: start with the default; if the answer is wrong or in the wrong language,
+add `-m smart`; if it matters and the text is not private, add `-r`. Check facts in any
+answer before relying on them.
+
+The first request after a pause can take a few extra seconds, while the model loads.
+
+## Long input
+
+The local models read about 4,000 tokens at a time, roughly 10-16 KB of text. aicmd reads
+anything longer in parts, in the way each command needs:
+
+| Command | Long input |
+|---|---|
+| `translate`, `rewrite` | each part in turn, printed in order, so the whole text comes out |
+| `summarize` | each part is summarized, then the summaries are summarized |
+| `ask`, `explain` | each part gets its own answer, printed as soon as it is ready under the lines it covers |
+
+Reading is the slow part on a weak CPU, about 2-3 minutes per part with `fast`, so a large
+file can take an hour. aicmd says how many parts there are and how long is left. To be
+quicker:
+
+```bash
+journalctl -p err -b | aicmd ask "what went wrong?"   # filter first: errors only, one part
+journalctl -b | aicmd ask "any errors?" --cut         # read only what fits: the latest lines
+journalctl -b | aicmd ask "any errors?" -r            # all of it, online, in seconds
+```
+
+`--cut` keeps the start of the text, or the end for `ask`, since the latest lines of a log
+usually matter most.
+
+## Online models (optional)
+
+`-r` sends the request to [OpenRouter](https://openrouter.ai), which offers some models
+for free. To use it, create an account, make a key at https://openrouter.ai/keys, and put
+it in `~/.aicmd.yaml`:
+
+```yaml
+openrouter_key: sk-or-...
+```
+
+Free models have usage limits, and whatever you send leaves your computer: don't use `-r`
+on private text.
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| `aicmd: command not found` | add `~/.local/bin` to your `PATH`, open a new terminal |
+| `cannot reach http://localhost:8080/...` | start the server: `systemctl --user start llama-server` |
+| `no answer within 600s` | use `--cut`, `-r`, or a longer `--timeout` |
+| the answer is wrong or in the wrong language | try `-m smart`, or `-r` |
+| `nothing came through the pipe` | the command before aicmd in the pipe printed nothing, or failed |
+| everything else is slow while aicmd runs | expected: the model uses the CPU fully, at low priority |
+
+The server's own log: `journalctl --user -u llama-server -f`.
+
+## The server
+
+The models run inside `llama-server`, from [llama.cpp](https://github.com/ggml-org/llama.cpp).
+`setup.sh` installs it as a systemd *user* service: it runs as you, without root, starts
+at every login, and is managed with `systemctl --user`.
+
+### What it costs
+
+The server offers three models but keeps at most one in memory. It loads a model when a
+request asks for it, which takes a few seconds, and after 10 minutes without requests puts
+it to sleep, giving back almost all its memory. Measured on the J4125:
+
+| State | RAM |
+|---|---|
+| `fast` in use | about 0.75 GB |
+| `smart` in use | about 1.2 GB |
+| idle for 10 minutes (model asleep) | about 0.1 GB |
+| no model loaded | about 35 MB |
+
+`fast` is loaded right away when the server starts, so the first command after login
+doesn't wait for it. While it answers, the server keeps the CPU busy, but at low priority
+(`nice` 10): other programs come first, they just get less CPU.
+
+| Name | Model | Speed on J4125 (read / write, tokens per second) |
+|---|---|---|
+| `fast` | Qwen2.5-0.5B-Instruct Q8_0 | 23 / 10.5 |
+| `smart` | Qwen2.5-1.5B-Instruct Q4_0 | 11 / 5.5 |
+| `vision` | SmolVLM-500M-Instruct Q8_0 | about 20 s per image |
+
+### Starting and stopping
+
+| To... | Run |
+|---|---|
+| see if it is running, and its latest messages | `systemctl --user status llama-server` |
+| stop it now (it starts again at the next login) | `systemctl --user stop llama-server` |
+| start it again | `systemctl --user start llama-server` |
+| restart it, after changing its settings | `systemctl --user restart llama-server` |
+| stop it and no longer start it at login | `systemctl --user disable --now llama-server` |
+| start it now and at every login again | `systemctl --user enable --now llama-server` |
+| follow its log | `journalctl --user -u llama-server -f` |
+| free the model's memory now, without stopping it (name the loaded model) | `curl -X POST localhost:8080/models/unload -d '{"model":"fast"}'` |
+
+Usually there is no need to stop it: after 10 idle minutes it gives the memory back by
+itself. Stop it if you need all the RAM right now, or disable it if you use aicmd only now
+and then, and start it by hand when you do. When it is not running, aicmd says so:
+
+```
+aicmd: cannot reach http://localhost:8080/v1/chat/completions. Is the server running? (systemctl --user start llama-server)
+```
+
+### Changing its settings
+
+The settings are in `~/.config/llama/models.ini`; restart the service after editing it.
+The `[*]` section applies to every model:
+
+| Setting | Meaning |
+|---|---|
+| `c = 4096` | context: how many tokens a model reads at once. More means fewer parts for long input, but more RAM and slower reading |
+| `t = 4` | CPU threads, normally the number of cores |
+| `sleep-idle-seconds = 600` | put the model to sleep, freeing its memory, after this many idle seconds |
+| `cache-ram = 256` | MB of RAM kept for reusing recent prompts. llama-server's default, 8192, is more than an 8 GB machine has, and reading long input in parts could fill it |
+| `load-on-startup = true` | (in a model's section) load this model when the server starts |
+
+The port is set in the service file, `~/.config/systemd/user/llama-server.service`; after
+changing it run `systemctl --user daemon-reload`, restart, and set `url` in
+`~/.aicmd.yaml` (see [Configuration](#configuration)). Running `setup.sh` again rewrites
+both files, keeping a backup of your version.
+
+### Adding a model
+
+Put its GGUF file in `~/models`, add a section for it to `~/.config/llama/models.ini`,
+restart the service, and use it with `-m <section name>`:
+
+```ini
+[tiny]
+model = /home/you/models/some-model-q8_0.gguf
+```
+
+On processors without AVX, prefer Q4_0 or Q8_0 files: Q4_K_M ran about twice as slow here.
+
+### What setup.sh does
 
 1. installs aicmd in `./venv` and links the command into `~/.local/bin`;
-2. downloads the prebuilt llama.cpp release (`b9811`, CPU build) into `~/.local/share/llama/`;
-3. downloads the three models below into `~/models` (about 2.2 GB);
-4. writes `~/.config/llama/models.ini` and the systemd user service `llama-server`,
-   backing up any older version of either file;
-5. starts the service (it also starts at every login) and waits until it answers.
-
-Then try `echo 'Buongiorno a tutti' | aicmd translate --to English`, or open the chat page
-at http://localhost:8080.
+2. downloads the prebuilt llama.cpp release `b9811` (CPU build) into `~/.local/share/llama/`;
+3. downloads the three models into `~/models`;
+4. writes `~/.config/llama/models.ini` and the service `~/.config/systemd/user/llama-server.service`,
+   first backing up any different version of either file;
+5. starts the service, enables it at login, and waits until it answers.
 
 Options, as environment variables:
 
 ```bash
 MODELS="fast vision" ./setup.sh              # install only some models
 LLAMA_DIR=~/llama-b9811 ./setup.sh           # reuse a llama.cpp folder you already have
-MODELS_DIR=/data/models PORT=8081 ./setup.sh
-SKIP_SERVICE=1 ./setup.sh                    # files only, do not touch systemd
+MODELS_DIR=/data/models PORT=8081 ./setup.sh # other model folder or port
+SKIP_SERVICE=1 ./setup.sh                    # files only, don't touch systemd
 ```
-
-## The server
-
-aicmd talks to `http://localhost:8080/v1`: llama.cpp's `llama-server` in router mode. It
-offers three models but keeps only one in memory, loading the one each request asks for
-(switching takes a few seconds) and freeing RAM after 10 idle minutes.
-
-| Name     | Model                        | Speed on J4125 (read / write, tok/s) | Use for                     |
-|----------|------------------------------|--------------------------------------|-----------------------------|
-| `fast`   | Qwen2.5-0.5B-Instruct Q8_0   | 23 / 10.5                            | default, quick tasks        |
-| `smart`  | Qwen2.5-1.5B-Instruct Q4_0   | 11 / 5.5                             | `-m smart` when fast is weak |
-| `vision` | SmolVLM-500M-Instruct Q8_0   | about 20 s per image                 | `describe`                  |
-
-The same server gives a chat page with image upload at http://localhost:8080, so aicmd
-has no UI of its own.
-
-Managing it:
-
-```bash
-systemctl --user status llama-server         # is it running?
-systemctl --user restart llama-server        # after editing ~/.config/llama/models.ini
-journalctl --user -u llama-server -f         # logs
-systemctl --user disable --now llama-server  # stop it and don't start at login
-```
-
-To add a model, put the GGUF file in `~/models`, add a section to `models.ini` and
-restart; then use it with `aicmd ... -m <section-name>`. On CPUs without AVX prefer
-Q4_0 or Q8_0 files: Q4_K_M measured about 2x slower here.
 
 ### Manual setup
 
-What `setup.sh` does, by hand:
+The same steps by hand:
 
 ```bash
 # aicmd
@@ -128,7 +263,7 @@ curl -LO https://huggingface.co/ggml-org/SmolVLM-500M-Instruct-GGUF/resolve/main
 curl -LO https://huggingface.co/ggml-org/SmolVLM-500M-Instruct-GGUF/resolve/main/mmproj-SmolVLM-500M-Instruct-Q8_0.gguf
 ```
 
-`~/.config/llama/models.ini` (use absolute paths):
+`~/.config/llama/models.ini` (with absolute paths):
 
 ```ini
 version = 1
@@ -138,6 +273,7 @@ c = 4096
 np = 1
 t = 4                     ; number of CPU cores
 sleep-idle-seconds = 600
+cache-ram = 256           ; MB of RAM for reusing recent prompts (default 8192)
 
 [fast]
 model = /home/you/models/qwen2.5-0.5b-instruct-q8_0.gguf
@@ -173,12 +309,13 @@ systemctl --user daemon-reload && systemctl --user enable --now llama-server
 
 ### Other servers
 
-Any OpenAI-compatible server works. For Ollama set `url: http://localhost:11434/v1` and
+Any OpenAI-compatible server works. For Ollama, set `url: http://localhost:11434/v1` and
 `model: <an Ollama model name>` in `~/.aicmd.yaml`.
 
 ## Configuration
 
-`~/.aicmd.yaml`; every key is optional and can also be set as `AICMD_<KEY>`:
+`~/.aicmd.yaml`. Every key is optional and can also be set as an environment variable,
+`AICMD_<KEY>`. The defaults:
 
 ```yaml
 url: http://localhost:8080/v1
@@ -186,14 +323,27 @@ model: fast
 vision_model: vision
 remote_url: https://openrouter.ai/api/v1
 remote_model: openrouter/free
-openrouter_key: sk-or-...      # needed only for --remote
+openrouter_key:                # needed only for -r
 timeout: 600
 ```
 
-## Tests
+## Uninstall
 
 ```bash
-./venv/bin/pip install -e '.[test]' && ./venv/bin/pytest tests
+systemctl --user disable --now llama-server
+rm ~/.config/systemd/user/llama-server.service ~/.config/llama/models.ini ~/.local/bin/aicmd
+rm -r ~/.local/share/llama
 ```
 
-The tests use a fake server, so they need no model.
+Then delete the model files setup downloaded into `~/models`, the aicmd folder, and
+`~/.aicmd.yaml` if you created one.
+
+## Development
+
+```bash
+./venv/bin/pip install -e '.[test]' && ./venv/bin/pytest tests   # fake server, no model needed
+./venv/bin/python bench/bench.py                                 # quality and speed, real models
+```
+
+`bench/bench.py` runs every command on fixed cases, checks the answers automatically and
+times them; add `--remote` to compare with the online model. Results go to `bench/results/`.

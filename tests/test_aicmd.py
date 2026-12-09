@@ -182,3 +182,13 @@ def test_without_loops_drops_repeats_and_stops():
     assert "".join(cli.without_loops(iter(["a\n\nb\n\nc"]))) == "a\n\nb\n\nc"  # blank lines kept
     looping = ["1. x\n\n2. y\n\n", "3. x\n\n4. x\n\n\n\n5. y\n\n6. z\n"]
     assert "".join(cli.without_loops(iter(looping))) == "1. x\n\n2. y\n"  # blank lines don't reset
+
+
+def test_explain_takes_text_file_or_stdin(server, tmp_path):
+    runner.invoke(cli.app, ["explain", "tar -xzvf a.tgz"])
+    script = tmp_path / "s.sh"
+    script.write_text("rm -rf /tmp/x")
+    runner.invoke(cli.app, ["explain", str(script), "--lang", "Italian"])
+    runner.invoke(cli.app, ["explain"], input="Errno 28")
+    assert [r["messages"][-1]["content"] for r in server] == ["tar -xzvf a.tgz", "rm -rf /tmp/x", "Errno 28"]
+    assert "Italian" in server[1]["messages"][0]["content"]

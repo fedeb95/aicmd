@@ -85,7 +85,7 @@ LD_LIBRARY_PATH=$LLAMA_DIR "$LLAMA_DIR/llama-server" --version 2>&1 | head -1
 # ── models ──────────────────────────────────────────────────────────────────
 step "Downloading models into $MODELS_DIR"
 mkdir -p "$MODELS_DIR"
-preset=$'version = 1\n\n[*]\nc = 4096\nnp = 1\nt = '"$(nproc)"$'\nsleep-idle-seconds = 600'
+preset=$'version = 1\n\n[*]\nc = 4096\nnp = 1\nt = '"$(nproc)"$'\nsleep-idle-seconds = 600\ncache-ram = 256'
 for m in $MODELS; do
     case $m in
     fast)

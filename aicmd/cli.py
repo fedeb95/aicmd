@@ -295,7 +295,7 @@ def ask(question: Annotated[str, typer.Argument(help="Your question. Piped stdin
         model: Model = None, remote: Remote = False, cut_input: Cut = False,
         max_tokens: MaxTokens = 512, timeout: Timeout = None):
     """Ask a question, optionally about piped text:  cat error.log | aicmd ask "what went wrong?"
-    Long piped text is read part by part, keeping the passages relevant to the question;
+    Long piped text is read part by part, with one answer per part;
     with --cut, only its end is read (the latest lines of a log)."""
     context = "" if sys.stdin.isatty() else sys.stdin.read().strip()
     if not context and stdin_is_pipe():
@@ -312,6 +312,24 @@ def ask(question: Annotated[str, typer.Argument(help="Your question. Piped stdin
     # the lines it covers. The 0.5B model could not do better: asked to copy the relevant
     # passages it answered NONE or looped, and asked to merge the answers it kept only the last.
     respond(job, lambda: each_part(job, build, context, doing="answering for each", headers=True))
+
+
+@app.command()
+def explain(what: Annotated[Optional[str], typer.Argument(
+                help="Text to explain (a command, an error, a term...), or a file to read; stdin if omitted.")] = None,
+            lang: Annotated[Optional[str], typer.Option("--lang", help="Answer language, e.g. Italian.")] = None,
+            model: Model = None, remote: Remote = False, cut_input: Cut = False,
+            max_tokens: MaxTokens = 400, timeout: Timeout = None):
+    """Explain in simple terms what something is or means:  aicmd explain "tar -xzvf a.tgz" """
+    if what is not None and not Path(what).is_file():
+        text = what
+    else:
+        text = read_input(Path(what) if what else None)
+    job = Job(model=model, remote=remote, max_tokens=max_tokens, timeout=timeout, temperature=0.2, lists=True)
+    build = task("Explain the following in simple terms, briefly: what it is and what it does or means."
+                 + (f" Answer in {lang}." if lang else ""))
+    respond(job, lambda: cut(job, build, text, "head") if cut_input
+            else each_part(job, build, text, doing="explaining each", headers=True))
 
 
 @app.command()
