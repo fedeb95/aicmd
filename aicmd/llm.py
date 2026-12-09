@@ -13,6 +13,14 @@ class LLMError(RuntimeError):
     pass
 
 
+class ContextTooLong(LLMError):
+    """The prompt does not fit in the model's context window."""
+
+    def __init__(self, message: str, n_prompt: int, n_ctx: int):
+        super().__init__(message)
+        self.n_prompt, self.n_ctx = n_prompt, n_ctx
+
+
 def image_part(path: Path) -> dict:
     """Message content part carrying an image as a data URL."""
     mime = mimetypes.guess_type(path.name)[0] or "image/jpeg"
@@ -65,6 +73,13 @@ def stream(
         with httpx.stream("POST", endpoint, json=payload, headers=headers, timeout=timeout) as resp:
             if resp.status_code >= 400:
                 resp.read()
+                try:
+                    error = resp.json().get("error") or {}
+                except ValueError:
+                    error = {}
+                if error.get("type") == "exceed_context_size_error":  # llama-server
+                    raise ContextTooLong(error.get("message", "prompt too long"),
+                                         error["n_prompt_tokens"], error["n_ctx"])
                 raise LLMError(f"HTTP {resp.status_code} from {endpoint}: {resp.text[:300]}")
             yield from parse_sse(resp.iter_lines())
     except httpx.ConnectError:

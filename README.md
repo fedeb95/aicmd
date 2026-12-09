@@ -18,7 +18,34 @@ aicmd models                                 # models offered by the local serve
 ```
 
 Options on every command: `-m/--model` (local: `fast`, `smart`, `vision`), `-r/--remote`
-(use OpenRouter instead of the local server), `--max-tokens`, `--timeout`.
+(use OpenRouter instead of the local server), `--max-tokens`, `--timeout`; on text commands,
+`--cut` (see below).
+
+### Long input
+
+The local models read about 4,000 tokens at a time (roughly 10-16 KB of text), and slowly:
+a full context takes about 3 minutes with `fast`. Longer input is split at paragraph or
+line breaks into parts that fit, and handled the way each command needs:
+
+| command | long input |
+|---|---|
+| `translate`, `rewrite` | each part in turn; the results are printed in order, so nothing is lost |
+| `summarize` | each part is summarized, then the summaries are summarized |
+| `ask` | the question is asked of each part; each answer is printed as soon as it is ready, under the line range it covers |
+
+Progress and a time estimate go to stderr. Reading costs about 3 minutes per part with
+`fast`, so a 200 KB log takes an hour or more. For long input, filter it first, use `--remote`,
+or add `--cut` to read only the part that fits: the start of the text, or the end for `ask`,
+where piped text is usually a log whose latest lines matter most.
+
+```bash
+journalctl -p err -b | aicmd ask "what went wrong?"     # errors since boot: one part, ~1.5 min
+journalctl -b | aicmd ask "any errors?" --cut           # only the latest lines
+journalctl -b | aicmd ask "any errors?" -r              # all of it, on OpenRouter
+```
+
+An empty pipe is an error, so a chain such as `... | aicmd ask "x" | aicmd ask "y"` stops
+when an earlier command fails instead of asking the question without its context.
 
 ## Quick setup
 

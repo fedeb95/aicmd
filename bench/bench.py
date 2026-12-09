@@ -162,7 +162,9 @@ def unload(model):
 def run(args, stdin, timeout):
     start = time.monotonic()
     try:
-        p = subprocess.run([AICMD, *args], input=stdin, capture_output=True, text=True, timeout=timeout)
+        # no input: no pipe at all, since aicmd treats an empty pipe as a failed upstream command
+        feed = dict(input=stdin) if stdin else dict(stdin=subprocess.DEVNULL)
+        p = subprocess.run([AICMD, *args], **feed, capture_output=True, text=True, timeout=timeout)
         out, err = p.stdout.strip(), (p.stderr.strip() if p.returncode else "")
     except subprocess.TimeoutExpired:
         out, err = "", f"timeout after {timeout}s"
