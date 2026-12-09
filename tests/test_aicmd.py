@@ -42,6 +42,13 @@ def server(monkeypatch, tmp_path):
 runner = CliRunner()
 
 
+@pytest.fixture(autouse=True)
+def private_speed_file(tmp_path, monkeypatch):
+    """Tests must not write their fake speeds and contexts into the user's cache."""
+    from aicmd import speed
+    monkeypatch.setattr(speed, "PATH", tmp_path / "speed.json")
+
+
 def test_summarize_streams_reply_and_uses_default_model(server):
     result = runner.invoke(cli.app, ["summarize"], input="Some long text.")
     assert result.exit_code == 0, result.output
@@ -67,7 +74,7 @@ def test_describe_sends_image_to_vision_model(server, tmp_path):
 
 def test_ask_adds_piped_context(server):
     runner.invoke(cli.app, ["ask", "why?"], input="log line")
-    assert server[0]["messages"][0]["content"] == "log line\n\n---\n\nwhy?"
+    assert server[0]["messages"][-1]["content"] == "log line\n\n---\n\nwhy?"
 
 
 def test_remote_without_key_fails_cleanly(server):
@@ -128,7 +135,7 @@ def test_translate_long_text_part_by_part_in_order(small_model):
     result = runner.invoke(cli.app, ["translate", "--to", "x"], input=LONG)
     assert result.exit_code == 0, result.output
     assert "parts" in result.output  # the notice on stderr (CliRunner mixes it in)
-    out = result.output[result.output.index("PARAGRAPH 0"):]
+    out = result.stdout  # stderr has the notices
     assert out.split() == LONG.upper().split()  # everything, once, in order
     assert len(small_model) > 3
 
@@ -158,7 +165,7 @@ def test_ask_cut_reads_only_the_end(small_model):
     log = "".join(f"line {i}\n" for i in range(3000))
     result = runner.invoke(cli.app, ["ask", "errors?", "--cut"], input=log)
     assert result.exit_code == 0, result.output
-    final = small_model[-1]["messages"][0]["content"]
+    final = small_model[-1]["messages"][-1]["content"]
     assert final.endswith("line 2999\n\n---\n\nerrors?") and "line 0\n" not in final
     assert "only its last" in result.output
 
@@ -192,3 +199,134 @@ def test_explain_takes_text_file_or_stdin(server, tmp_path):
     runner.invoke(cli.app, ["explain"], input="Errno 28")
     assert [r["messages"][-1]["content"] for r in server] == ["tar -xzvf a.tgz", "rm -rf /tmp/x", "Errno 28"]
     assert "Italian" in server[1]["messages"][0]["content"]
+
+
+def test_language_is_detected_and_named_in_the_prompt(server):
+    from aicmd import language
+    assert language.detect("Domani mattina andiamo al mercato a comprare pane e frutta.") == "it"
+    assert language.detect("uova, pomodori, basilico, pasta") == "it"
+    assert language.detect("The library opens at nine and closes at six.") == "en"
+    assert language.detect("tar -xzvf backup.tgz -C /srv") is None  # unsure: prompt stays generic
+    runner.invoke(cli.app, ["summarize"], input="Il gatto dorme sul divano e non vuole mangiare.")
+    runner.invoke(cli.app, ["ask", "cosa non va nel log?"], input="error 42")
+    runner.invoke(cli.app, ["recipe", "uova, pomodori, pasta"])
+    assert "in Italian" in server[0]["messages"][0]["content"]
+    assert server[1]["messages"][0] == {"role": "system", "content": "Answer in Italian."}
+    assert "in Italian" in server[2]["messages"][0]["content"]
+
+
+def test_proofread_shows_word_changes(server, monkeypatch):
+    models = []
+    monkeypatch.setattr(cli.llm, "stream", lambda messages, **kw: models.append(kw["model"])
+                        or iter(["Ieri sono andato al mercato."]))
+    shown = runner.invoke(cli.app, ["proofread", "--diff"], input="Ieri sono andato al mercatto.\n")
+    assert models == ["smart"]  # the fast model also changes words that were right
+    assert shown.exit_code == 0, shown.output
+    assert "[-mercatto-]{+mercato+}" in shown.output and "1 correction" in shown.output
+    text = runner.invoke(cli.app, ["proofread"], input="Ieri sono andato al mercatto.\n")
+    assert text.output.startswith("Ieri sono andato al mercato.") and "mercatto" not in text.output
+
+
+def test_documents_are_read_as_text(tmp_path):
+    import zipfile
+    from aicmd import documents
+    docx = tmp_path / "a.docx"
+    with zipfile.ZipFile(docx, "w") as z:
+        z.writestr("word/document.xml",
+                   '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+                   '<w:p><w:r><w:t>Hello </w:t></w:r><w:r><w:t>world</w:t></w:r></w:p>'
+                   '<w:p><w:r><w:t>Second</w:t><w:tab/><w:t>line</w:t></w:r></w:p></w:body></w:document>')
+    assert documents.read(docx) == "Hello world\n\nSecond\tline"
+    odt = tmp_path / "a.odt"
+    with zipfile.ZipFile(odt, "w") as z:
+        z.writestr("content.xml",
+                   '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+                   'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:text>'
+                   '<text:h>Title</text:h><text:p>Some <text:span>styled</text:span> text</text:p>'
+                   '</office:text></office:body></office:document-content>')
+    assert documents.read(odt) == "Title\n\nSome styled text"
+    page = tmp_path / "a.html"
+    page.write_text("<html><head><style>p{}</style><script>x()</script></head>"
+                    "<body><h1>Title</h1><p>One   two</p><p>Three</p></body></html>")
+    assert documents.read(page) == "Title\n\nOne two\n\nThree"
+    binary = tmp_path / "a.bin"
+    binary.write_bytes(b"\0\1\2")
+    with pytest.raises(documents.DocumentError):
+        documents.read(binary)
+
+
+def test_window_command_lines(tmp_path):
+    from aicmd import gui
+    doc = tmp_path / "a.txt"
+    doc.write_text("some text")
+    argv, stdin = gui.command("translate", doc, "Italian")
+    assert argv[-4:] == ["translate", "--to", "Italian", str(doc)] and stdin is None
+    argv, stdin = gui.command("ask", doc, "who?")
+    assert argv[-2:] == ["ask", "who?"] and stdin == "some text"
+    assert gui.command("proofread", doc, None)[0][-2:] == ["--diff", str(doc)]
+    assert gui.corrected("I [-has-]{+have+} a{+n+} apple") == "I have an apple"
+
+
+def test_desktop_install_and_remove_only_touch_our_files(tmp_path, monkeypatch):
+    from aicmd import desktop
+    nautilus = tmp_path / "nautilus/scripts/AI"
+    monkeypatch.setattr(desktop, "SCRIPT_DIRS", {"nautilus": nautilus})
+    monkeypatch.setattr(desktop, "DOLPHIN", tmp_path / "kio/aicmd.desktop")
+    monkeypatch.setattr(desktop, "CHAT", tmp_path / "apps/aicmd-chat.desktop")
+    monkeypatch.setattr(desktop.shutil, "which", lambda program: program == "nautilus")
+    written = desktop.install("http://localhost:8080")
+    assert (nautilus / "Summarize").stat().st_mode & 0o111
+    assert "window summarize" in (nautilus / "Summarize").read_text()
+    assert (tmp_path / "apps/aicmd-chat.desktop") in written and not (tmp_path / "kio").exists()
+    mine = nautilus / "My own script"
+    mine.write_text("#!/bin/sh\necho hi\n")
+    removed = desktop.remove()
+    assert len(removed) == len(written) and mine.exists() and not (nautilus / "Summarize").exists()
+
+
+def test_summarize_parts_are_shown_then_the_summary(small_model):
+    result = runner.invoke(cli.app, ["summarize", "--parts"], input=LONG)
+    assert result.exit_code == 0, result.output
+    out = result.stdout
+    assert out.startswith("── part 1/") and "── summary ──\nsum(" in out
+    assert out.count("── part ") >= 2
+    assert "part 2/" in result.stderr  # progress notes
+    quiet = runner.invoke(cli.app, ["summarize", "--no-parts"], input=LONG)
+    assert "── part" not in quiet.stdout and quiet.stdout.startswith("sum(")
+
+
+def test_speed_is_learned_and_used_for_estimates(tmp_path, monkeypatch):
+    from aicmd import speed
+    monkeypatch.setattr(speed, "PATH", tmp_path / "speed.json")
+    assert speed.estimate("fast", 1000, 100) is None
+    speed.record("fast", {"prompt_per_second": 40, "prompt_n": 500, "predicted_per_second": 10, "predicted_n": 50})
+    speed.record("fast", {"prompt_per_second": 99, "prompt_n": 10})  # too short to trust
+    assert speed.estimate("fast", 1000, 100) == 1000 / 40 + 100 / 10
+    assert speed.duration(35) == "about 35 s" and speed.duration(600) == "about 10 min"
+
+
+def test_window_status_in_plain_words():
+    from aicmd import gui
+    words, parts, left = gui.friendly("the input is too long for the model (9,525 tokens, context 4,096): "
+                                      "reading it in 7 parts, about 6 min. --remote is much faster")
+    assert (words, parts, left) == ("Long file: reading it in 7 parts", (0, 7), 360)
+    assert gui.friendly("part 3/7, about 55 s left") == ("Part 3 of 7", (2, 7), 55)
+
+
+def test_answer_in_the_wrong_language_is_asked_again(monkeypatch):
+    calls = []
+    portuguese = "O texto discute os métodos tradicionais de lidar com o clima no Egito, com a ventilação " \
+                 "natural e o resfriamento evaporativo, que são usados nas casas para o conforto térmico."
+    english = "The text discusses the traditional ways of dealing with the climate in Egypt."
+
+    def fake(messages, **kw):
+        calls.append((messages, kw["temperature"]))
+        return iter([portuguese if len(calls) == 1 else english])
+
+    monkeypatch.setattr(cli.llm, "stream", fake)
+    result = runner.invoke(cli.app, ["summarize"], input="The houses of Cairo were cooled by the wind. " * 20)
+    assert result.exit_code == 0, result.output
+    assert result.stdout.strip() == english
+    assert "Portuguese instead of English" in result.stderr
+    assert calls[1][1] == 0.0 and calls[1][0][0]["content"].endswith("Write only in English.")
+    assert cli.language.code("italiano") == "it" and cli.language.code("Italian") == "it"

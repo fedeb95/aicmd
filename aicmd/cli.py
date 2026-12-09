@@ -11,7 +11,7 @@ import httpx
 import typer
 from typing_extensions import Annotated
 
-from . import config, llm, pager
+from . import config, diff, documents, language, llm, pager, speed
 
 app = typer.Typer(help="AI-powered Unix-style commands.", no_args_is_help=True, add_completion=False)
 
@@ -39,7 +39,10 @@ def stdin_is_pipe() -> bool:
 
 def read_input(file: Optional[Path]) -> str:
     if file is not None:
-        text = file.read_text(encoding="utf-8", errors="replace")
+        try:
+            text = documents.read(file)
+        except documents.DocumentError as e:
+            fail(str(e))
     elif sys.stdin.isatty():
         raise typer.BadParameter("give a file or pipe text on stdin")
     else:
@@ -47,6 +50,13 @@ def read_input(file: Optional[Path]) -> str:
     if not text.strip():
         fail("the input is empty" + (" (did the previous command in the pipe fail?)" if file is None else ""))
     return text
+
+
+def answer_in(lang: Optional[str], text: str) -> str:
+    """' Answer in Italian.' for the given or detected language; '' when unknown.
+    Small models drift to English unless the language is named."""
+    lang = lang or language.name(text)
+    return f" Answer in {lang}." if lang else ""
 
 
 def task(instruction: str) -> Callable[[str], list]:
@@ -93,6 +103,8 @@ class Job:
     """Where and how one command's requests go."""
 
     printed = False  # some answer text already reached stdout
+    midline = False  # the last text written to stdout did not end a line
+    told = False  # the user was already told how long this command will take
 
     def __init__(self, *, model: Optional[str], remote: bool, max_tokens: int,
                  timeout: Optional[int], temperature: float, vision: bool = False, lists: bool = False):
@@ -107,10 +119,14 @@ class Job:
         else:
             url, key, extra = cfg["url"], None, None
             default_model = cfg["vision_model"] if vision else cfg["model"]
+        self.local = not remote
         self.max_tokens = max_tokens
+        self.expect = None  # language code the answer must be in, when known (see chunks)
         self.lists = lists  # the replies are list-like: filter repeated lines (see without_loops)
-        self.opts = dict(url=url, model=model or default_model, api_key=key, max_tokens=max_tokens,
-                         temperature=temperature, timeout=timeout or cfg["timeout"], extra=extra)
+        self.model = model or default_model
+        self.opts = dict(url=url, model=self.model, api_key=key, max_tokens=max_tokens,
+                         temperature=temperature, timeout=timeout or cfg["timeout"], extra=extra,
+                         on_timings=(lambda t: speed.record(self.model, t)) if self.local else None)
 
     def reply(self, messages: list, max_tokens: Optional[int] = None) -> str:
         """The whole reply, for intermediate steps."""
@@ -121,10 +137,51 @@ class Job:
         chunks = llm.stream(messages, **(opts or self.opts))
         return without_loops(chunks) if self.lists else chunks
 
-    def show(self, messages: list, before: str = "") -> bool:
-        """Stream the reply to stdout, preceded by *before* once text arrives. True if any did."""
-        started = False
-        for chunk in self.stream(messages):
+    def tell_wait(self, messages: list, max_tokens: int) -> None:
+        """Before a long single request, say about how long it will take (once per command)."""
+        if Job.told or not self.local:
+            return
+        chars = sum(len(m["content"]) for m in messages if isinstance(m["content"], str))
+        tokens = int(chars / 3.5)  # a rough average for European languages
+        if tokens > speed.context(self.model):
+            return  # it will be read in parts, and in_parts says how long that takes
+        eta = speed.estimate(self.model, tokens, max_tokens // 2)
+        if eta and eta > 30:
+            note(f"reading about {tokens:,} tokens: {speed.duration(eta)}")
+            Job.told = True
+
+    def chunks(self, messages: list, opts: Optional[dict]) -> Iterator[str]:
+        """The reply's chunks. If *expect* names a language, the first words are held back and
+        checked: small models sometimes drift into another language even when told which one
+        to use, and then the request is made once more, more strictly, before anything is shown."""
+        if not self.expect:
+            yield from self.stream(messages, opts)
+            return
+        held, stream = [], self.stream(messages, opts)
+        for chunk in stream:
+            held.append(chunk)
+            if len("".join(held).split()) >= 25:
+                break
+        got = language.detect("".join(held))
+        if got and got != self.expect:
+            stream.close()
+            want = language.NAMES[self.expect]
+            note(f"the model answered in {language.NAMES[got]} instead of {want}; asking again")
+            strict = [dict(m) for m in messages]
+            if strict[0]["role"] != "system":
+                strict.insert(0, {"role": "system", "content": ""})
+            strict[0]["content"] = (strict[0]["content"] + f" Write only in {want}.").strip()
+            yield from self.stream(strict, {**(opts or self.opts), "temperature": 0.0})
+            return
+        yield from held
+        yield from stream
+
+    def show(self, messages: list, before: str = "", max_tokens: Optional[int] = None) -> str:
+        """Stream the reply to stdout, preceded by *before* once text arrives; return the reply."""
+        started, text = False, []
+        opts = {**self.opts, "max_tokens": min(max_tokens, self.max_tokens)} if max_tokens else None
+        self.tell_wait(messages, max_tokens or self.max_tokens)
+        for chunk in self.chunks(messages, opts):
             if not started:  # some models open with a stray space or newline
                 chunk = chunk.lstrip()
                 if not chunk:
@@ -133,33 +190,56 @@ class Job:
                 sys.stdout.write(before)
             sys.stdout.write(chunk)
             sys.stdout.flush()
-        return started
+            Job.midline = not chunk.endswith("\n")
+            text.append(chunk)
+        return "".join(text).strip()
 
 
 # ── input longer than the model's context ─────────────────────────────────────
 # The server rejects an oversized request after tokenizing it, before doing any work, and
 # says how many tokens it had: that tells how to split the text, and a retry is cheap.
 def note(message: str) -> None:
+    if Job.midline and sys.stderr.isatty() and sys.stdout.isatty():
+        sys.stderr.write("\n")  # on a terminal, don't start the note in the middle of the answer
+        Job.midline = False
     typer.echo(f"aicmd: {message}", err=True)
 
 
+# Smaller parts show the first result sooner, and the model writes faster after reading less
+# (on the J4125: about 15 tokens/s after a short prompt, 2-5 after 3,500 tokens); but every
+# part adds a reply to write. Summarizing a 37 KB PDF (9,500 tokens): parts of 3,500 tokens,
+# 8.5 min, the first text at the end; of 1,500, 9.5 min, first text after 40 s; of 2,500,
+# 7.5 min, first text after 50 s.
+PART_TOKENS = 2500
+
+
 def in_parts(job: Job, text: str, err: llm.ContextTooLong, use: Callable[[str], object],
-             announce: str = "", progress: bool = False) -> list:
-    """Split *text* into parts that fit, as measured by *err*, and return [use(part), ...]."""
-    size = pager.part_size(len(text), err.n_prompt, err.n_ctx, job.max_tokens)
+             announce: str = "", part_tokens: Optional[int] = None,
+             writes_per_part: Optional[int] = None, on_parts: Optional[Callable[[int], None]] = None) -> list:
+    """Split *text* into parts that fit, as measured by *err*, and return [use(part), ...].
+    *part_tokens* caps the part size; *writes_per_part* is the expected reply length
+    (None: as long as the part, as in a translation), for the time estimate."""
+    room = min(err.n_ctx, (part_tokens or err.n_ctx) + job.max_tokens + 64)
+    size = pager.part_size(len(text), err.n_prompt, room, job.max_tokens)
     if size < 100:
         raise llm.LLMError(f"{err} (lower --max-tokens)")
     parts = pager.split(text, size)
+    if on_parts:
+        on_parts(len(parts))
+    speed.record_context(job.model, err.n_ctx)
+    Job.told = True
     if announce:
+        writes = (writes_per_part * len(parts)) if writes_per_part else err.n_prompt
+        eta = speed.estimate(job.model, err.n_prompt, writes) if job.local else None
         note(f"the input is too long for the model ({err.n_prompt:,} tokens, context {err.n_ctx:,}): "
-             f"{announce} in {len(parts)} parts. --remote is much faster; --cut reads only the part that fits.")
+             f"{announce} in {len(parts)} parts" + (f", {speed.duration(eta)}" if eta else "") +
+             ". --remote is much faster; --cut reads only the part that fits.")
     results, start = [], time.monotonic()
     for i, part in enumerate(parts, 1):
+        if announce and len(parts) > 1:
+            left = (time.monotonic() - start) / (i - 1) * (len(parts) - i + 1) if i > 1 else None
+            note(f"part {i}/{len(parts)}" + (f", {speed.duration(left)} left" if left else ""))
         results += fitting(job, part, use)
-        if progress and i < len(parts):
-            left = (time.monotonic() - start) / i * (len(parts) - i)
-            note(f"part {i}/{len(parts)} read, about {left / 60:.0f} min left" if left >= 90
-                 else f"part {i}/{len(parts)} read, about {left:.0f} s left")
     return results
 
 
@@ -190,23 +270,44 @@ def each_part(job: Job, build: Callable[[str], list], text: str, doing: str, hea
     try:
         job.show(build(text))  # the whole text fits: one answer, no header
     except llm.ContextTooLong as e:
-        in_parts(job, text, e, use, announce=doing)
+        # translate, rewrite: small parts, so text starts to flow sooner; ask, explain: big
+        # parts, since every part gets its own answer
+        in_parts(job, text, e, use, announce=doing,
+                 part_tokens=None if headers else PART_TOKENS, writes_per_part=job.max_tokens // 2 if headers else None)
 
 
-def condensed(job: Job, build: Callable[[str], list], text: str, digest_tokens: int = 300) -> None:
+def condensed(job: Job, build: Callable[[str], list], text: str, show_parts: bool = False,
+              digest_tokens: int = 160) -> None:
     """Answer build(text). If text is too long, apply build() to each part, then to the
-    joined results, repeating while they are still too long (summarize: a summary of summaries)."""
+    joined results, repeating while they are still too long (summarize: a summary of summaries).
+    With *show_parts*, each part's result is printed as soon as it is ready."""
+    shown = 0  # parts printed so far, across passes
+
+    def digest(part: str, total: int) -> str:
+        nonlocal shown
+        if not show_parts:
+            return job.reply(build(part), digest_tokens)
+        shown += 1
+        return job.show(build(part), before=("\n\n" if Job.printed else "") + f"── part {shown}/{total} ──\n",
+                        max_tokens=digest_tokens)
+
     for _ in range(4):
         try:
-            job.show(build(text))
+            job.show(build(text), before="\n\n── summary ──\n" if Job.printed else "")
             return
         except llm.ContextTooLong as e:
-            notes = in_parts(job, text, e, lambda part: job.reply(build(part), digest_tokens),
-                             announce="reading it", progress=True)
+            total = [0]
+
+            def use(part: str) -> str:
+                return digest(part, total[0])
+
+            notes = in_parts(job, text, e, use, announce="reading it", part_tokens=PART_TOKENS,
+                             writes_per_part=digest_tokens // 2, on_parts=lambda n: total.__setitem__(0, n))
             shorter = "\n\n".join(n for n in notes if n)
             if len(shorter) > 0.8 * len(text):
                 raise llm.LLMError("the input does not get shorter when read in parts; try --cut or --remote")
             text = shorter
+            show_parts = False  # later passes summarize the summaries: show only the result
     raise llm.LLMError("the input is still too long after several passes; try --cut or --remote")
 
 
@@ -231,12 +332,13 @@ def cut(job: Job, build: Callable[[str], list], text: str, keep: str) -> None:
 
 def respond(job: Job, go: Callable[[], None]) -> None:
     """Run *go*, which prints the answer, and report errors the Unix way."""
-    Job.printed = False
+    Job.printed = Job.told = False
     try:
         go()
         if not Job.printed:
             raise llm.LLMError("the model returned no text (if it reasons before answering, raise --max-tokens)")
         sys.stdout.write("\n")
+        sys.stdout.flush()  # before any note on stderr
     except llm.LLMError as e:
         typer.echo(("\n" if Job.printed else "") + f"aicmd: {e}", err=True)
         raise typer.Exit(1)
@@ -246,14 +348,20 @@ def respond(job: Job, go: Callable[[], None]) -> None:
 
 @app.command()
 def summarize(file: InputFile = None, model: Model = None, remote: Remote = False, cut_input: Cut = False,
+              show_parts: Annotated[Optional[bool], typer.Option(
+                  "--parts/--no-parts", help="For long text, also print each part's summary as soon as it is "
+                                             "ready. Default: on a terminal, not in a pipe or file.")] = None,
               max_tokens: MaxTokens = 200, timeout: Timeout = None):
     """Summarize text. Long text is summarized part by part, then the summaries are summarized."""
     text = read_input(file)
     job = Job(model=model, remote=remote, max_tokens=max_tokens, timeout=timeout, temperature=0.1, lists=True)
-    build = task("Summarize the following text in at most three sentences, in the same language as the text. "
-                 "Keep key facts and names.")
+    lang = language.name(text)
+    job.expect = language.code(lang)
+    build = task("Summarize the following text in at most three sentences, "
+                 + (f"in {lang}. " if lang else "in the same language as the text. ")
+                 + "Keep key facts and names.")
     respond(job, lambda: cut(job, build, text, "head") if cut_input
-            else condensed(job, build, text))
+            else condensed(job, build, text, sys.stdout.isatty() if show_parts is None else show_parts))
 
 
 @app.command()
@@ -269,6 +377,51 @@ def rewrite(style: Annotated[str, typer.Argument(help="How to rewrite, e.g. 'for
 
 
 @app.command()
+def proofread(file: InputFile = None, model: Model = None, remote: Remote = False,
+              show_diff: Annotated[Optional[bool], typer.Option(
+                  "--diff/--text", help="Show the corrections inline, or print only the corrected text. "
+                                        "Default: corrections on a terminal, text in a pipe or file.")] = None,
+              max_tokens: MaxTokens = 1024, timeout: Timeout = None):
+    """Correct spelling, grammar and punctuation, and show what changed. Uses the smart model
+    by default: the fast one also changes words that were right."""
+    text = read_input(file)
+    model = model or (None if remote else "smart")
+    lang = language.name(text)
+    build = task("Correct the spelling, grammar and punctuation of the following text"
+                 + (f", which is in {lang}" if lang else "")
+                 + ". Change only what is wrong and keep everything else as it is.")
+    job = Job(model=model, remote=remote, max_tokens=max_tokens, timeout=timeout, temperature=0.0)
+
+    def correct(part: str) -> str:
+        fixed = job.reply(build(part))
+        if not fixed:
+            raise llm.LLMError("the model returned no text")
+        return fixed + part[len(part.rstrip()):]  # keep the whitespace between parts
+
+    notes = []  # printed after the text and its final newline
+
+    def go() -> None:
+        try:
+            fixed = correct(text)
+        except llm.ContextTooLong as e:
+            fixed = "".join(in_parts(job, text, e, correct, announce="proofreading it", part_tokens=PART_TOKENS))
+        changes = diff.changes(text, fixed)
+        as_diff = sys.stdout.isatty() if show_diff is None else show_diff
+        color = as_diff and sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+        sys.stdout.write(diff.render(changes, color).rstrip() if as_diff else fixed.rstrip())
+        Job.printed = True
+        sys.stdout.flush()
+        n, share = diff.count(changes), diff.changed_share(changes)
+        notes.append("no corrections" if n == 0 else f"{n} correction{'s' * (n > 1)}")
+        if share > 0.3:
+            notes.append(f"the model changed {share:.0%} of the words: check the result, or try -m smart")
+
+    respond(job, go)
+    for message in notes:
+        note(message)
+
+
+@app.command()
 def translate(to: Annotated[str, typer.Option("--to", "-t", help="Target language, e.g. English, it, es.")],
               file: InputFile = None, model: Model = None, remote: Remote = False, cut_input: Cut = False,
               max_tokens: MaxTokens = 1024, timeout: Timeout = None):
@@ -276,6 +429,7 @@ def translate(to: Annotated[str, typer.Option("--to", "-t", help="Target languag
     text = read_input(file)
     job = Job(model=model, remote=remote, max_tokens=max_tokens, timeout=timeout, temperature=0.1)
     build = task(f"Translate the following text into {to}, keeping its formatting.")
+    job.expect = language.code(to)
     respond(job, lambda: cut(job, build, text, "head") if cut_input
             else each_part(job, build, text, doing="translating it"))
 
@@ -301,10 +455,14 @@ def ask(question: Annotated[str, typer.Argument(help="Your question. Piped stdin
     if not context and stdin_is_pipe():
         fail("nothing came through the pipe (did the previous command fail?)")
 
+    lang = answer_in(None, question).strip()
+
     def build(context: str) -> list:
-        return [{"role": "user", "content": f"{context}\n\n---\n\n{question}" if context else question}]
+        asked = [{"role": "user", "content": f"{context}\n\n---\n\n{question}" if context else question}]
+        return ([{"role": "system", "content": lang}] if lang else []) + asked
 
     job = Job(model=model, remote=remote, max_tokens=max_tokens, timeout=timeout, temperature=0.2, lists=True)
+    job.expect = language.detect(question)
     if cut_input:
         respond(job, lambda: cut(job, build, context, "tail"))
         return
@@ -317,7 +475,7 @@ def ask(question: Annotated[str, typer.Argument(help="Your question. Piped stdin
 @app.command()
 def explain(what: Annotated[Optional[str], typer.Argument(
                 help="Text to explain (a command, an error, a term...), or a file to read; stdin if omitted.")] = None,
-            lang: Annotated[Optional[str], typer.Option("--lang", help="Answer language, e.g. Italian.")] = None,
+            lang: Annotated[Optional[str], typer.Option("--lang", help="Answer language, e.g. Italian (default: the language of the text, when recognised).")] = None,
             model: Model = None, remote: Remote = False, cut_input: Cut = False,
             max_tokens: MaxTokens = 400, timeout: Timeout = None):
     """Explain in simple terms what something is or means:  aicmd explain "tar -xzvf a.tgz" """
@@ -326,8 +484,9 @@ def explain(what: Annotated[Optional[str], typer.Argument(
     else:
         text = read_input(Path(what) if what else None)
     job = Job(model=model, remote=remote, max_tokens=max_tokens, timeout=timeout, temperature=0.2, lists=True)
+    job.expect = language.code(lang) or language.detect(text)
     build = task("Explain the following in simple terms, briefly: what it is and what it does or means."
-                 + (f" Answer in {lang}." if lang else ""))
+                 + answer_in(lang, text))
     respond(job, lambda: cut(job, build, text, "head") if cut_input
             else each_part(job, build, text, doing="explaining each", headers=True))
 
@@ -344,10 +503,12 @@ def recipe(ingredients: Annotated[str, typer.Argument(help="Available ingredient
         request += f"\nServings: {people}"
     if time:
         request += f"\nTime: {time}"
-    language = f"in {lang}" if lang else "in the same language as the ingredients"
+    lang = lang or language.name(ingredients)
+    in_lang = f"in {lang}" if lang else "in the same language as the ingredients"
     build = task("You are a chef. Propose exactly one recipe that uses only these ingredients "
-                 f"(plus water, salt, pepper and oil). Answer {language}, concisely: title, quantities, steps.")
+                 f"(plus water, salt, pepper and oil). Answer {in_lang}, concisely: title, quantities, steps.")
     job = Job(model=model, remote=remote, max_tokens=max_tokens, timeout=timeout, temperature=0.5)
+    job.expect = language.code(lang)
     respond(job, lambda: job.show(build(request)))
 
 
@@ -361,3 +522,32 @@ def models():
     except httpx.HTTPError as e:
         typer.echo(f"aicmd: cannot list models at {url}: {e}", err=True)
         raise typer.Exit(1)
+
+
+@app.command()
+def window(action: Annotated[str, typer.Argument(help="summarize, translate, proofread, rewrite, explain, ask or describe.")],
+           file: Annotated[Path, typer.Argument(help="The file to work on.", exists=True, dir_okay=False)]):
+    """Run a command on a file and show the answer in a window (used by the right-click menu)."""
+    from . import gui
+    if action not in gui.ACTIONS:
+        fail(f"unknown action {action!r}; choose one of: {', '.join(gui.ACTIONS)}")
+    raise typer.Exit(gui.run(action, file.resolve()))
+
+
+@app.command()
+def desktop(what: Annotated[str, typer.Argument(help="install or remove")]):
+    """Add (or remove) aicmd to the file manager's right-click menu, and an "AI chat" launcher."""
+    from . import desktop as integration
+    if what == "install":
+        chat = config.load()["url"].rstrip("/").removesuffix("/v1")
+        for path in integration.install(chat):
+            typer.echo(f"wrote {path}")
+        typer.echo("Right-click a file, then Scripts > AI (GNOME Files, Nemo, Caja) or AI (Dolphin).")
+    elif what == "remove":
+        removed = integration.remove()
+        for path in removed:
+            typer.echo(f"removed {path}")
+        if not removed:
+            typer.echo("nothing to remove")
+    else:
+        fail("say install or remove")

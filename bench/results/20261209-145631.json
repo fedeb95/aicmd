@@ -1,0 +1,245 @@
+[
+  {
+    "model": "fast",
+    "case": "summarize-en",
+    "seconds": 39.5,
+    "score": 0.75,
+    "failed": [
+      "<= 3 sentences"
+    ],
+    "error": "",
+    "answer": "Permaculture is a land management and settlement design approach that combines natural ecosystems and traditional practices. It includes design principles derived from whole-systems thinking and is applied in fields such as regenerative agriculture, town planning, rewilding, and community resilience. Bill Mollison and David Holmgren coined the term in 1978 and developed permaculture principles in opposition to modern industrialized methods. Permaculture has spread to other regions and topics, including appropriate technology and intentional community design. Several concepts and practices unify the wide array of approaches labeled as permaculture, including Mollison and Holmgren's three foundational ethics and Holmgren's twelve design principles. Permaculture as a popular movement has been largely isolated from scientific literature and has been criticised for lack of clear definition or rigorous methodology."
+  },
+  {
+    "model": "fast",
+    "case": "summarize-it",
+    "seconds": 17.5,
+    "score": 0.8,
+    "failed": [
+      "< 60% of input"
+    ],
+    "error": "",
+    "answer": "La pizza margherita nacque a Napoli nel 1889, preparata da Raffaele Esposito per la regina Margherita di Savoia. La tradizione di pomodoro, mozzarella e basilico è stata utilizzata per ricordare i colori della bandiera italiana. Secondo la tradizione, la pizza è ora patrimonio dell'UNESCO e la regina Margherita è stata la più ordinata in Italia."
+  },
+  {
+    "model": "fast",
+    "case": "translate-it-en",
+    "seconds": 4.6,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "On Monday, we go to the market to buy bread, cheese, and fruits. Then we eat at the grandmother's house."
+  },
+  {
+    "model": "fast",
+    "case": "translate-en-it",
+    "seconds": 4.3,
+    "score": 0.5,
+    "failed": [
+      "has biblioteca, libri, venerdì|venerdi"
+    ],
+    "error": "",
+    "answer": "La libreria apre alle 9 e si chiude alle 6. Ricorda di riavviare i libri prima del venerdì."
+  },
+  {
+    "model": "fast",
+    "case": "rewrite-formal",
+    "seconds": 6.2,
+    "score": 0.6666666666666666,
+    "failed": [
+      "has friday, slide"
+    ],
+    "error": "",
+    "answer": "Subject: Meeting Rescheduled for Friday\n\nDear [Recipient's Name],\n\nI hope this message finds you well. I am writing to inform you that the meeting has been moved to Friday, as per your request.\n\nThank you for your understanding and cooperation.\n\nBest regards,\n\n[Your Name]"
+  },
+  {
+    "model": "fast",
+    "case": "rewrite-bullets",
+    "seconds": 3.3,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "- Buy milk\n- Call the dentist\n- Pay the electricity bill\n- Book the train tickets"
+  },
+  {
+    "model": "fast",
+    "case": "ask-log",
+    "seconds": 8.0,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The job failed because it encountered a permission denied error while trying to open the log file `/var/log/app.log`."
+  },
+  {
+    "model": "fast",
+    "case": "ask-context",
+    "seconds": 3.8,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The Turin warehouse employs 42 people."
+  },
+  {
+    "model": "fast",
+    "case": "ask-knowledge",
+    "seconds": 1.4,
+    "score": 0.0,
+    "failed": [
+      "has canberra",
+      "lacks sydney"
+    ],
+    "error": "",
+    "answer": "Sydney"
+  },
+  {
+    "model": "fast",
+    "case": "explain-command",
+    "seconds": 6.6,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "`tar` is a command-line utility used to create, extract, and manipulate tar archives. The command `tar -xzvf backup.tgz -C /srv` is used to extract the contents of a tar archive named `backup.tgz` into a directory named `/srv`."
+  },
+  {
+    "model": "fast",
+    "case": "explain-error",
+    "seconds": 5.9,
+    "score": 0.5,
+    "failed": [
+      "has disk|device|storage"
+    ],
+    "error": "",
+    "answer": "This error message indicates that the system is running out of space on the `/var/tmp` directory. This directory is used by the build system to store temporary files and directories that are created during the build process. If the directory is full, the system will throw this error."
+  },
+  {
+    "model": "fast",
+    "case": "recipe-it",
+    "seconds": 70.2,
+    "score": 0.6666666666666666,
+    "failed": [
+      "has uov, pasta"
+    ],
+    "error": "",
+    "answer": "Risotto alla Romana\n\nIngredienti:\n- 250 g uova\n- 100 g pomodori\n- 100 g basilico fresco\n- 120 g spaghetti\n- 200 g farina\n- 100 g sale\n- 100 g panna\n- 100 g pepe\n- 300 ml acqua\n\nPreparazione:\n1. Prendi l'uovo, il pomodoro e il basilico, e li aggiungi al fiume di farina.\n2. Infila il fiume di farina nel vetro, e aggiungi il sale, il pappa e il pepe.\n3. Infila il fiume di farina nel vetro, e aggiungi il vino e l'acqua.\n4. Inizia a coltivare l'uovo e il vino, e aggiungi il vino e l'acqua.\n5. Infila il vetro nel vetro, e inizia a coltivare l'uovo e il vino.\n6. Infila il vetro nel vetro, e inizia a coltivare l'uovo e il vino.\n7. Infila il vetro nel vetro, e inizia a coltivare l'uovo e il vino.\n8. Infila il vetro nel vetro, e inizia a coltivare l'uovo e il vino.\n9. Infila il vetro nel vetro, e inizia a coltivare l'uovo e il vino.\n10. Infila il vetro nel vetro, e inizia a coltivare l'uovo e il vino.\n11. Infila il vetro nel vetro, e inizia a coltivare l'uovo e il vino.\n12. Infila il vetro nel vetro, e inizia a coltivare l'uovo e il vino.\n13. Infila il vetro nel vetro, e inizia a coltivare l'uovo e il vino.\n14. Infila il vetro nel vetro, e inizia a coltivare l'uovo e il vino.\n15. Infila il vetro nel vetro, e inizia a coltivare l'uovo e il vino.\n16. Infila il vetro nel vetro, e inizia a coltivare l'uovo e il vino.\n17. Infila il vetro nel vetro, e inizia a coltivare l'uovo e il vino.\n18. Infila il vetro nel vetro, e inizia a coltivare l'uovo e il vino.\n19"
+  },
+  {
+    "model": "fastq4",
+    "case": "summarize-en",
+    "seconds": 29.4,
+    "score": 0.75,
+    "failed": [
+      "<= 3 sentences"
+    ],
+    "error": "",
+    "answer": "Permaculture is a land management and settlement design approach that combines natural ecosystems with modern agricultural practices. It includes principles derived from natural systems and is used in various fields such as regenerative agriculture, town planning, rewilding, and community resilience. The term was coined in 1978 by Bill Mollison and David Holmgren, who developed the concept in opposition to modern industrial methods. Permaculture has been used in various fields, including Southern Australia, and has spread to other regions and topics. Several concepts and practices are unified by permaculture, including companion planting, extensive use of perennial crops, and designs such as the herb spiral. Permaculture as a popular movement has been isolated from scientific literature and criticized for lack of rigorous methodology."
+  },
+  {
+    "model": "fastq4",
+    "case": "summarize-it",
+    "seconds": 9.4,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "La pizza margherita, originale da Napoli nel 1889, è un pizzaiolo napoletano che ha il suo nome. Oggi, è patrimonio dell'UNESCO e la margherita è la pizza più ordinata in Italia."
+  },
+  {
+    "model": "fastq4",
+    "case": "translate-it-en",
+    "seconds": 3.5,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Tomorrow morning, we go to the market to buy bread, cheese, and fruits. Then we have lunch at the grandmother's house."
+  },
+  {
+    "model": "fastq4",
+    "case": "translate-en-it",
+    "seconds": 3.4,
+    "score": 0.5,
+    "failed": [
+      "has biblioteca, libri, venerdì|venerdi"
+    ],
+    "error": "",
+    "answer": "L'alleata si apre alle 9 e si chiude alle 6. Ricorda di riavviare le libri nel giorno precedente."
+  },
+  {
+    "model": "fastq4",
+    "case": "rewrite-formal",
+    "seconds": 8.9,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Subject: Meeting Update - Friday, please bring slides\n\nDear [Recipient's Name],\n\nI hope this message finds you well.\n\nI am writing to inform you that the meeting has been rescheduled to Friday, October 15, 2022. The original date was October 13, 2022.\n\nPlease bring the slides to the meeting on Friday, October 15, 2022.\n\nThank you for your attention to this matter.\n\nBest regards,\n\n[Your Name]  \n[Your Position]  \n[Your Contact Information]  \n[Your Company Name]"
+  },
+  {
+    "model": "fastq4",
+    "case": "rewrite-bullets",
+    "seconds": 2.5,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "- Buy milk\n- Call the dentist\n- Pay the electricity bill\n- Book the train tickets"
+  },
+  {
+    "model": "fastq4",
+    "case": "ask-log",
+    "seconds": 5.8,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The job failed because the `/var/log/app.log` file was not found, which is a permission denied error."
+  },
+  {
+    "model": "fastq4",
+    "case": "ask-context",
+    "seconds": 2.8,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The Turin warehouse employs 42 people."
+  },
+  {
+    "model": "fastq4",
+    "case": "ask-knowledge",
+    "seconds": 1.1,
+    "score": 0.0,
+    "failed": [
+      "has canberra",
+      "lacks sydney"
+    ],
+    "error": "",
+    "answer": "Sydney"
+  },
+  {
+    "model": "fastq4",
+    "case": "explain-command",
+    "seconds": 33.4,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "`tar` is a command-line utility used to create tar archives. The command `tar -xzvf backup.tgz -C /srv` is used to extract the contents of a tar archive to a directory named `/srv`. The `-xzvf` option is used to extract the contents of a tar archive to a directory named `/srv`, and the `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is used to specify the directory to which the contents should be copied, and the `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is used to specify the directory to which the contents should be copied. The `-C` option is"
+  },
+  {
+    "model": "fastq4",
+    "case": "explain-error",
+    "seconds": 4.6,
+    "score": 0.5,
+    "failed": [
+      "has disk|device|storage"
+    ],
+    "error": "",
+    "answer": "This error message indicates that the system is running out of space on the '/var/tmp' directory, which is a temporary directory used by the Linux operating system. The error message suggests that the '/var/tmp' directory is full and cannot be used to store any more files."
+  },
+  {
+    "model": "fastq4",
+    "case": "recipe-it",
+    "seconds": 18.1,
+    "score": 0.3333333333333333,
+    "failed": [
+      "in it",
+      "has uov, pasta"
+    ],
+    "error": "",
+    "answer": "Recipe: Pasta with Tomato Sauce\n\nIngredients:\n- 250g pasta\n- 250g tomatoes\n- 100g basilico peppers\n- 100g eggs\n- 100g cheese\n- 100g bread crumbs\n- 100g chopped fresh parsley\n- Salt\n- Pepper\n- Oil\n- Water\n\nSteps:\n1. Preheat your oven to 220°C.\n2. Cook the pasta according to package instructions, then drain and set aside.\n3. In a large saucepan, melt the oil over medium heat.\n4. Add the tomatoes and cook until they are slightly soft and slightly browned, about 5 minutes.\n5. Add the basilico peppers, eggs, cheese, bread crumbs, and chopped parsley.\n6. Mix everything together until the sauce is smooth and the pasta is coated with the sauce.\n7. Cook for another 2-3 minutes to cook the sauce.\n8. Season with salt and pepper to taste.\n9. Serve hot."
+  }
+]

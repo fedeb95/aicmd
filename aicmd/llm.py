@@ -28,8 +28,9 @@ def image_part(path: Path) -> dict:
     return {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{data}"}}
 
 
-def parse_sse(lines: Iterator[str]) -> Iterator[str]:
-    """Yield the text deltas of an SSE chat-completion stream, one line per event."""
+def parse_sse(lines: Iterator[str], on_timings=None) -> Iterator[str]:
+    """Yield the text deltas of an SSE chat-completion stream, one line per event.
+    llama-server's last event carries its timings, passed to *on_timings*."""
     for line in lines:
         line = line.strip()
         if not line.startswith("data:"):
@@ -40,6 +41,8 @@ def parse_sse(lines: Iterator[str]) -> Iterator[str]:
         event = json.loads(data)
         if "error" in event:
             raise LLMError(str(event["error"]))
+        if on_timings and event.get("timings"):
+            on_timings(event["timings"])
         for choice in event.get("choices", []):
             text = (choice.get("delta") or {}).get("content")
             if text:
@@ -56,6 +59,7 @@ def stream(
     temperature: float = 0.2,
     timeout: float = 600,
     extra: Optional[dict] = None,
+    on_timings=None,
 ) -> Iterator[str]:
     """Send a chat request and yield the reply as it is generated.
     *extra* is merged into the request body (backend-specific options)."""
@@ -81,7 +85,7 @@ def stream(
                     raise ContextTooLong(error.get("message", "prompt too long"),
                                          error["n_prompt_tokens"], error["n_ctx"])
                 raise LLMError(f"HTTP {resp.status_code} from {endpoint}: {resp.text[:300]}")
-            yield from parse_sse(resp.iter_lines())
+            yield from parse_sse(resp.iter_lines(), on_timings)
     except httpx.ConnectError:
         raise LLMError(
             f"cannot reach {endpoint}. Is the server running? "

@@ -1,10 +1,12 @@
 # aicmd
 
-AI commands for the terminal that run on your own computer, even an old or cheap one: no
-GPU, no cloud account, no data leaving the machine.
+AI commands that run on your own computer, even an old or cheap one: no GPU, no cloud
+account, no data leaving the machine. Use them in the terminal, or from the right-click
+menu of your file manager.
 
 ```bash
-aicmd summarize report.txt
+aicmd summarize report.pdf
+aicmd proofread letter.docx
 echo "Buongiorno a tutti" | aicmd translate --to English
 journalctl -p err -b | aicmd ask "what went wrong?"
 aicmd describe photo.jpg
@@ -30,7 +32,7 @@ cd aicmd
 ./setup.sh
 ```
 
-The setup takes a few minutes, most of it downloading about 2.2 GB of models. It installs
+The setup takes a few minutes, most of it downloading about 1.9 GB of models. It installs
 the `aicmd` command and a small background service, `llama-server`, which runs the models
 and starts by itself at every login. It is safe to run again: it skips what is already
 done. See [What setup.sh does](#what-setupsh-does) for the details.
@@ -44,13 +46,45 @@ echo "Buongiorno a tutti" | aicmd translate --to English
 If the shell says `aicmd: command not found`, add `~/.local/bin` to your `PATH` (setup
 prints a note when it is missing), then open a new terminal.
 
-You also get a chat page in the browser, with image upload, at http://localhost:8080.
+You also get a chat page in the browser, with image upload, at http://localhost:8080, and
+on a desktop an "AI chat" entry in the applications menu that opens it.
+
+## From the file manager
+
+Setup adds an **AI** menu to the file manager: right-click a file, then **Scripts > AI**
+(GNOME Files, Nemo, Caja) or **AI** (Dolphin), and pick what to do:
+
+| Entry | What it does |
+|---|---|
+| Summarize | summarizes the file |
+| Translate… | asks for the language (your system's language is suggested), then translates |
+| Proofread | corrects spelling and grammar, showing removed words struck out in red and new ones in green |
+| Rewrite… | asks how (formal, shorter, a bullet list…), then rewrites |
+| Explain | explains the file: a script, a configuration file, an error log |
+| Ask about it… | asks for your question, then answers it about the file |
+| Describe image | describes a picture |
+
+The answer appears in a small window as it is written, with **Copy** and **Save…**
+buttons; for Proofread they copy or save the corrected text, for Summarize the final
+summary. The status line shows how long it has been working and about how long is left.
+Long files are read in parts: a progress bar shows which part it is on, Summarize shows
+each part's summary as soon as it is ready, and **Read only part of it (faster)** gives a
+quicker answer from the beginning of the file (the end, for Ask) instead of all of it.
+See [Long input](#long-input).
+
+To add the entries by hand, or to take them away: `aicmd desktop install`,
+`aicmd desktop remove` (it removes only what it added).
+
+The window needs Python's tkinter: it is included on Arch and Manjaro; on Debian and
+Ubuntu install `python3-tk`, on Fedora `python3-tkinter`. The menu entries are for Linux
+for now; the window itself is plain Python and should work elsewhere too.
 
 ## Commands
 
 | Command | What it does | Example |
 |---|---|---|
 | `summarize` | summarizes a text in a few sentences | `aicmd summarize notes.txt` |
+| `proofread` | corrects spelling and grammar, and shows what changed | `aicmd proofread letter.docx` |
 | `translate` | translates a text | `aicmd translate --to Italian letter.txt` |
 | `rewrite` | rewrites a text in another style | `aicmd rewrite "formal email" draft.txt` |
 | `ask` | answers a question, about piped text if any | `cat error.log \| aicmd ask "what went wrong?"` |
@@ -58,11 +92,26 @@ You also get a chat page in the browser, with image upload, at http://localhost:
 | `describe` | describes an image, or answers about it | `aicmd describe photo.jpg -p "how many cows?"` |
 | `recipe` | proposes a recipe from your ingredients | `aicmd recipe "eggs, tomato, pasta" -p 2` |
 | `models` | lists the local models | `aicmd models` |
+| `desktop` | adds or removes the file manager entries | `aicmd desktop install` |
+| `window` | runs a command on a file and shows the answer in a window | `aicmd window summarize report.pdf` |
 
 Text commands read a file if you give one, or else what is piped in:
 `cat notes.txt | aicmd summarize` is the same as `aicmd summarize notes.txt`. The answer
 goes to standard output, so it can be saved or piped on:
 `aicmd translate --to English it.txt > en.txt`.
+
+Files can be plain text, PDF, Word (`.docx`), LibreOffice (`.odt`) or web pages (`.html`).
+PDF needs the `pdftotext` program (package `poppler-utils`, or `poppler` on Arch), and works
+only on PDFs that contain text, not on scanned pages.
+
+`proofread` shows the corrections inline on a terminal, and prints only the corrected text
+when its output goes to a file or a pipe: `aicmd proofread draft.txt > fixed.txt`. Use
+`--diff` or `--text` to choose. It uses the `smart` model unless you pick another: `fast`
+also "corrects" words that were right.
+
+Answers come in the language of your text or question. aicmd recognizes English, Italian,
+Spanish, French, German and Portuguese and tells the model which one to use; small models
+tend to drift into English otherwise. Use `--lang` (on `explain` and `recipe`) to choose.
 
 Run `aicmd <command> --help` for all its options. The common ones:
 
@@ -73,7 +122,7 @@ Run `aicmd <command> --help` for all its options. The common ones:
 | `--max-tokens N` | maximum length of the answer |
 | `--timeout S` | seconds to wait before giving up |
 | `--cut` | text commands: for long input, read only the part that fits (see [Long input](#long-input)) |
-| `--lang Italian` | `explain` and `recipe`: the answer language |
+| `--lang Italian` | `explain` and `recipe`: the answer language (default: the language of the text) |
 
 ## What to expect
 
@@ -82,8 +131,8 @@ J4125, with a short text:
 
 | Model | Typical wait | Good at | Weak at |
 |---|---|---|---|
-| `fast` (default) | 5-45 s | translating into English, rewriting, answering questions about a given text or log, explaining common commands and errors | keeping summaries short, translating into other languages, general knowledge, rare details |
-| `smart` (`-m smart`) | 10-70 s | all of the above, plus translating into other languages and general knowledge | keeping summaries short; still invents details now and then |
+| `fast` (default) | 3-40 s | translating into English, rewriting, answering questions about a given text or log, explaining common commands and errors | keeping summaries short, translating into other languages, proofreading (changes correct words), general knowledge, rare details |
+| `smart` (`-m smart`) | 10-70 s | all of the above, plus translating into other languages, proofreading and general knowledge | keeping summaries short; still invents details now and then |
 | image model (used by `describe`) | about 20 s per image | saying what is in a photo, reading large text in it | small details |
 | online (`-r`) | 2-5 s | almost everything | needs internet; your text goes to an outside service |
 
@@ -101,12 +150,22 @@ anything longer in parts, in the way each command needs:
 | Command | Long input |
 |---|---|
 | `translate`, `rewrite` | each part in turn, printed in order, so the whole text comes out |
-| `summarize` | each part is summarized, then the summaries are summarized |
+| `summarize` | each part is summarized, then the summaries are summarized; on a terminal (or with `--parts`) each part's summary is printed as soon as it is ready, so you can start reading while it works |
 | `ask`, `explain` | each part gets its own answer, printed as soon as it is ready under the lines it covers |
 
-Reading is the slow part on a weak CPU, about 2-3 minutes per part with `fast`, so a large
-file can take an hour. aicmd says how many parts there are and how long is left. To be
-quicker:
+On the J4125 the `fast` model reads about 30 tokens a second, and writes more slowly the
+more it has just read (about 15 tokens a second after a short prompt, 2-5 after a long one).
+So a 40 KB PDF takes 5-8 minutes to summarize, and a large file can take an hour. Parts are
+kept to about 2,500 tokens, so the first results show up within a couple of minutes.
+
+aicmd tells you what to expect: before a long job, how many parts and about how long; during
+it, which part it is on and how long is left; and before a single long request, how long
+the reading will take. The times come from what the models actually did on your computer
+in earlier runs (kept in `~/.cache/aicmd/speed.json`), so there is no estimate on the very
+first run. The window from the right-click menu shows the same as a progress bar, and
+offers a **Read only part of it (faster)** button, which is the same as `--cut`.
+
+To be quicker:
 
 ```bash
 journalctl -p err -b | aicmd ask "what went wrong?"   # filter first: errors only, one part
@@ -140,6 +199,10 @@ on private text.
 | the answer is wrong or in the wrong language | try `-m smart`, or `-r` |
 | `nothing came through the pipe` | the command before aicmd in the pipe printed nothing, or failed |
 | everything else is slow while aicmd runs | expected: the model uses the CPU fully, at low priority |
+| `reading PDF files needs pdftotext` | install `poppler-utils` (or `poppler` on Arch) |
+| `... has no text layer (a scanned PDF?)` | the PDF is made of images of pages; aicmd cannot read those yet |
+| no AI entry in the right-click menu | run `aicmd desktop install`; in GNOME Files the entries are under **Scripts** |
+| the AI window does not open | run the same thing in a terminal, e.g. `aicmd window summarize file.txt`, to see the error; usually tkinter is missing (see [From the file manager](#from-the-file-manager)) |
 
 The server's own log: `journalctl --user -u llama-server -f`.
 
@@ -157,7 +220,7 @@ it to sleep, giving back almost all its memory. Measured on the J4125:
 
 | State | RAM |
 |---|---|
-| `fast` in use | about 0.75 GB |
+| `fast` in use | about 0.5 GB |
 | `smart` in use | about 1.2 GB |
 | idle for 10 minutes (model asleep) | about 0.1 GB |
 | no model loaded | about 35 MB |
@@ -168,8 +231,8 @@ doesn't wait for it. While it answers, the server keeps the CPU busy, but at low
 
 | Name | Model | Speed on J4125 (read / write, tokens per second) |
 |---|---|---|
-| `fast` | Qwen2.5-0.5B-Instruct Q8_0 | 23 / 10.5 |
-| `smart` | Qwen2.5-1.5B-Instruct Q4_0 | 11 / 5.5 |
+| `fast` | Qwen2.5-0.5B-Instruct Q4_0 | 33 / 15 |
+| `smart` | Qwen2.5-1.5B-Instruct Q4_0 | 11 / 5.6 |
 | `vision` | SmolVLM-500M-Instruct Q8_0 | about 20 s per image |
 
 ### Starting and stopping
@@ -230,7 +293,9 @@ On processors without AVX, prefer Q4_0 or Q8_0 files: Q4_K_M ran about twice as 
 3. downloads the three models into `~/models`;
 4. writes `~/.config/llama/models.ini` and the service `~/.config/systemd/user/llama-server.service`,
    first backing up any different version of either file;
-5. starts the service, enables it at login, and waits until it answers.
+5. on a desktop, adds the right-click menu entries and the "AI chat" launcher
+   (`aicmd desktop install`);
+6. starts the service, enables it at login, and waits until it answers.
 
 Options, as environment variables:
 
@@ -239,6 +304,7 @@ MODELS="fast vision" ./setup.sh              # install only some models
 LLAMA_DIR=~/llama-b9811 ./setup.sh           # reuse a llama.cpp folder you already have
 MODELS_DIR=/data/models PORT=8081 ./setup.sh # other model folder or port
 SKIP_SERVICE=1 ./setup.sh                    # files only, don't touch systemd
+SKIP_DESKTOP=1 ./setup.sh                    # no right-click menu entries or launcher
 ```
 
 ### Manual setup
@@ -257,7 +323,7 @@ tar xzf llama-b9811-bin-ubuntu-x64.tar.gz
 
 # models
 mkdir -p ~/models && cd ~/models
-curl -LO https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q8_0.gguf
+curl -L -o qwen2.5-0.5b-instruct-q4_0.gguf https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_0.gguf
 curl -LO https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_0.gguf
 curl -LO https://huggingface.co/ggml-org/SmolVLM-500M-Instruct-GGUF/resolve/main/SmolVLM-500M-Instruct-Q8_0.gguf
 curl -LO https://huggingface.co/ggml-org/SmolVLM-500M-Instruct-GGUF/resolve/main/mmproj-SmolVLM-500M-Instruct-Q8_0.gguf
@@ -276,7 +342,7 @@ sleep-idle-seconds = 600
 cache-ram = 256           ; MB of RAM for reusing recent prompts (default 8192)
 
 [fast]
-model = /home/you/models/qwen2.5-0.5b-instruct-q8_0.gguf
+model = /home/you/models/qwen2.5-0.5b-instruct-q4_0.gguf
 load-on-startup = true
 
 [smart]
@@ -330,6 +396,7 @@ timeout: 600
 ## Uninstall
 
 ```bash
+aicmd desktop remove
 systemctl --user disable --now llama-server
 rm ~/.config/systemd/user/llama-server.service ~/.config/llama/models.ini ~/.local/bin/aicmd
 rm -r ~/.local/share/llama

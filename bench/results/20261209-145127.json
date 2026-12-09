@@ -1,0 +1,247 @@
+[
+  {
+    "model": "fast",
+    "case": "summarize-en",
+    "seconds": 44.2,
+    "score": 0.5,
+    "failed": [
+      "<= 3 sentences",
+      "< 50% of input"
+    ],
+    "error": "",
+    "answer": "Permaculture is a land management and settlement design approach that combines natural ecosystems and traditional farming methods. It includes design principles derived from whole-systems thinking and is applied in fields such as regenerative agriculture, town planning, rewilding, and community resilience. Bill Mollison and David Holmgren coined the term in 1978 and developed permaculture principles in opposition to modern industrialized methods. Permaculture has spread to other regions and topics such as appropriate technology and intentional community design. Several concepts and practices unify the wide array of approaches labelled as permaculture, including Mollison and Holmgren's three foundational ethics and Holmgren's twelve design principles. Permaculture as a popular movement has been largely isolated from scientific literature and has been criticised for lack of clear definition or rigorous methodology. Despite a long divide, some 21st-century studies have supported the claims that permaculture improves soil quality and biodiversity and promotes agroecological transition away"
+  },
+  {
+    "model": "fast",
+    "case": "summarize-it",
+    "seconds": 15.7,
+    "score": 0.2,
+    "failed": [
+      "in it",
+      "<= 3 sentences",
+      "has napoli",
+      "< 60% of input"
+    ],
+    "error": "",
+    "answer": "The pizza Margherita originated in Naples in 1889. It was prepared by Raffaele Esposito in honor of Queen Margherita of Savoy, who visited the city. The pizza is made with tomatoes, mozzarella, and basil, which were chosen to resemble the colors of the Italian flag. The Margherita pizza gained recognition in 2017 and is still the most popular pizza in Naples."
+  },
+  {
+    "model": "fast",
+    "case": "translate-it-en",
+    "seconds": 4.6,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "On Monday, we go to the market to buy bread, cheese, and fruits. Then we have lunch at the grandmother's house."
+  },
+  {
+    "model": "fast",
+    "case": "translate-en-it",
+    "seconds": 4.3,
+    "score": 0.5,
+    "failed": [
+      "has biblioteca, libri, venerdì|venerdi"
+    ],
+    "error": "",
+    "answer": "La libreria apre alle 9 e si chiude alle 6. Ricorda di riavviare i libri prima del sabato."
+  },
+  {
+    "model": "fast",
+    "case": "rewrite-formal",
+    "seconds": 6.6,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Subject: Meeting Rescheduled for Friday\n\nDear [Recipient's Name],\n\nI hope this message finds you well. I am writing to inform you that the meeting has been moved to Friday. I will be available to discuss the slides at that time.\n\nThank you for your understanding.\n\nBest regards,\n\n[Your Name]"
+  },
+  {
+    "model": "fast",
+    "case": "rewrite-bullets",
+    "seconds": 3.3,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "- Buy milk\n- Call the dentist\n- Pay the electricity bill\n- Book the train tickets"
+  },
+  {
+    "model": "fast",
+    "case": "ask-log",
+    "seconds": 8.4,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "The job failed because the `/var/log/app.log` file was not found, and the user attempting to start the backup job had insufficient permissions to access it."
+  },
+  {
+    "model": "fast",
+    "case": "ask-context",
+    "seconds": 53.9,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "To determine the number of people working in the Turin warehouse, we need to follow these steps:\n\n1. Identify the number of people currently working in the Milan office.\n2. Determine the number of new hires in the Milan office.\n3. Calculate the total number of people in the Milan office after the new hires.\n4. Identify the number of people currently working in the warehouse in Turin.\n5. Determine the number of new hires in the warehouse in Turin.\n6. Calculate the total number of people in the warehouse in Turin after the new hires.\n7. Identify the number of people currently working in the Rome branch.\n8. Determine the number of new hires in the Rome branch.\n9. Calculate the total number of people in the Rome branch after the new hires.\n10. Determine the number of people currently working in the Milan office.\n11. Determine the number of people currently working in the Rome branch.\n12. Calculate the total number of people working in the Milan office and the Rome branch combined.\n\nLet's go through these steps:\n\n1. The Milan office currently has 18 people.\n2. The company has hired two new sales employees, so the number of new hires in the Milan office is \\(2 \\times 18 = 36\\).\n3. The total number of people in the Milan office after the new hires is \\(18 + 36 = 54\\).\n4. The warehouse in Turin employs 42 people and ships about 300 orders a day. Since the number of orders is not relevant to the calculation of the number of people in the warehouse, we can assume it does not affect the calculation of the number of people in the warehouse.\n5. The total number of people in the warehouse in Turin after the new hires is \\(42 + 36 = 78\\).\n6. The total number of people working in the Rome branch is not relevant to the calculation of the number of people in the Milan office and the Rome branch combined.\n7. The total number of people working in the Milan office and the Rome branch combined is \\(54 + 78 = 132\\).\n\nTherefore, the total number of people working in the Milan office and the Rome branch combined is \\(\\boxed{132}\\)."
+  },
+  {
+    "model": "fast",
+    "case": "ask-knowledge",
+    "seconds": 1.4,
+    "score": 0.0,
+    "failed": [
+      "has canberra",
+      "lacks sydney"
+    ],
+    "error": "",
+    "answer": "Sydney"
+  },
+  {
+    "model": "fast",
+    "case": "explain-command",
+    "seconds": 6.0,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "tar is a command-line utility used to extract files from compressed archives. The command `tar -xzvf backup.tgz -C /srv` is used to extract the contents of the `backup.tgz` archive to the directory `/srv`."
+  },
+  {
+    "model": "fast",
+    "case": "explain-error",
+    "seconds": 7.2,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "This error message indicates that there is not enough space available on the device '/var/tmp/build'. This could be due to a lack of disk space, a problem with the storage device, or a problem with the operating system's file system. The error message suggests that the file system is full, and the user is unable to access the file system."
+  },
+  {
+    "model": "fast",
+    "case": "recipe-it",
+    "seconds": 19.4,
+    "score": 0.6666666666666666,
+    "failed": [
+      "in it"
+    ],
+    "error": "",
+    "answer": "**Recipe: Uova, Pomodori, Basilico, Pasta**\n\n**Title**: Uova, Pomodori, Basilico, Pasta\n\n**Ingredients**:\n- 2 uova (egg)\n- 100g pomodori\n- 1 bunch basilico\n- 200g pasta (fettuccine, linguine, or any preferred type)\n\n**Steps**:\n1. Cook the pasta according to package instructions.\n2. Cook the uova in boiling water until cooked through.\n3. In a large skillet, sauté the pomodori until lightly browned.\n4. In a separate pan, sauté the basilico until softened.\n5. Add the cooked uova to the skillet with the pomodori, and stir to combine.\n6. Season with salt, pepper, and olive oil.\n7. Serve hot and enjoy!"
+  },
+  {
+    "model": "fastq4",
+    "case": "summarize-en",
+    "seconds": 34.7,
+    "score": 0.75,
+    "failed": [
+      "<= 3 sentences"
+    ],
+    "error": "",
+    "answer": "Permaculture is a holistic approach to land management and settlement design that emphasizes natural ecosystems and traditional methods. It includes a set of design principles derived using whole-systems thinking. Permaculture has been used in various fields such as regenerative agriculture, town planning, rewilding, and community resilience. It was coined in 1978 by Bill Mollison and David Holmgren, who formulated the concept in opposition to modern industrialized methods. Multiple thinkers in the early and mid-20th century explored no-dig gardening, no-till farming, and the concept of \"permanent agriculture\", which were early inspirations for the field of permaculture. Starting from a focus on land usage in Southern Australia, permaculture has since spread in scope to include other regions and other topics, such as appropriate technology and intentional community design. Several concepts and practices unify the wide array of approaches labelled as permaculture. Mollison and Holmgren's three foundational ethics"
+  },
+  {
+    "model": "fastq4",
+    "case": "summarize-it",
+    "seconds": 18.1,
+    "score": 0.6,
+    "failed": [
+      "<= 3 sentences",
+      "< 60% of input"
+    ],
+    "error": "",
+    "answer": "La pizza margherita, originale da Napoli nel 1889, è una delle pizze più comuni e tradizionale in Italia. Secondo la tradizione, il pizzaiolo Raffaele Esposito preparò la pizza in onore della regina Margherita di Savoia, che la visitò in visita alla città. La pizza è ricordata con pomodoro, mozzarella e basilico, che rappresentano i colori della bandiera italiana. Oggi, l'arte del pizzaiolo napoletano è patrimonio dell'UNESCO, riconosciuta nel 2017, e la margherita resta la più ordinata in Italia."
+  },
+  {
+    "model": "fastq4",
+    "case": "translate-it-en",
+    "seconds": 3.5,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Tomorrow morning, we go to the market to buy bread, cheese, and fruits. Then we have lunch at the grandmother's house."
+  },
+  {
+    "model": "fastq4",
+    "case": "translate-en-it",
+    "seconds": 3.6,
+    "score": 0.5,
+    "failed": [
+      "has biblioteca, libri, venerdì|venerdi"
+    ],
+    "error": "",
+    "answer": "L'alleata si apre alle 9 e si chiude alle 6. Permettiti di riavviare le libri prima del pomeriggio."
+  },
+  {
+    "model": "fastq4",
+    "case": "rewrite-formal",
+    "seconds": 3.9,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Subject: Meeting Update\n\nHi,\n\nThe meeting has been rescheduled to Friday. Please bring the slides.\n\nBest regards,\n\n[Your Name]  \n[Your Position]  \n[Your Company]  \n[Your Contact Information]"
+  },
+  {
+    "model": "fastq4",
+    "case": "rewrite-bullets",
+    "seconds": 2.5,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "- Buy milk\n- Call the dentist\n- Pay the electricity bill\n- Book the train tickets"
+  },
+  {
+    "model": "fastq4",
+    "case": "ask-log",
+    "seconds": 6.0,
+    "score": 0.5,
+    "failed": [
+      "has permission"
+    ],
+    "error": "",
+    "answer": "The job failed because the `/var/log/app.log` file was not found, which is a common issue when trying to access the system logs."
+  },
+  {
+    "model": "fastq4",
+    "case": "ask-context",
+    "seconds": 3.2,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "In the Turin warehouse, the number of people working is 42."
+  },
+  {
+    "model": "fastq4",
+    "case": "ask-knowledge",
+    "seconds": 1.1,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "Canberra"
+  },
+  {
+    "model": "fastq4",
+    "case": "explain-command",
+    "seconds": 7.5,
+    "score": 0.0,
+    "failed": [
+      "has extract, /srv"
+    ],
+    "error": "",
+    "answer": "The `tar` command is used to extract a tarball file into a directory. The `-xzvf` option is used to extract the tarball file, and the `-C` option is used to specify the directory where the tarball should be extracted. The `backup.tgz` is a tarball file, and `backup.tgz` is a tarball file. The `-C` option is used to specify the directory where the tarball should be extracted."
+  },
+  {
+    "model": "fastq4",
+    "case": "explain-error",
+    "seconds": 4.7,
+    "score": 1.0,
+    "failed": [],
+    "error": "",
+    "answer": "This error message indicates that there is not enough space available on the `/var/tmp` directory to store the file you are trying to create. This could be due to a variety of reasons such as running out of disk space, running out of memory, or running out of disk space."
+  },
+  {
+    "model": "fastq4",
+    "case": "recipe-it",
+    "seconds": 16.8,
+    "score": 0.3333333333333333,
+    "failed": [
+      "in it",
+      "has uov, pasta"
+    ],
+    "error": "",
+    "answer": "**Pasta with Ounces of Oregano and Basil** \n\n**Ingredients:**\n- 200g Ounces of Oregano\n- 200g Ounces of Basil\n- 200g Pasta\n- 200g Cheese (optional, can be used for extra flavor)\n- 200g Ounces of Ounces of Milk\n- Salt and pepper to taste\n- Olive oil\n\n**Instructions:**\n1. In a large pot, combine the Oregano, Basil, pasta, milk, salt, and pepper. Bring to a boil, then reduce to low heat and simmer until the pasta is al dente.\n2. Serve immediately with a side of cheese if desired.\n3. Enjoy your delicious pasta dish with a side of pasta and cheese.\n\n**Note:** This recipe can be adjusted to serve as a pasta with cheese roll, or to serve as a pasta with cheese and cheese roll."
+  }
+]

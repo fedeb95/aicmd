@@ -11,6 +11,7 @@
 #   MODELS         which models to install           (default "fast smart vision")
 #   PORT           server port                       (default 8080)
 #   SKIP_SERVICE=1 install files only, do not touch systemd
+#   SKIP_DESKTOP=1 do not add the right-click menu entries and the "AI chat" launcher
 set -euo pipefail
 
 LLAMA_VERSION=${LLAMA_VERSION:-b9811}
@@ -68,6 +69,15 @@ ln -sf "$REPO_DIR/venv/bin/aicmd" "$HOME/.local/bin/aicmd"
 echo "aicmd -> $HOME/.local/bin/aicmd"
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "note: add ~/.local/bin to your PATH" ;; esac
 
+if [[ ${SKIP_DESKTOP:-} != 1 && -n ${XDG_CURRENT_DESKTOP:-}${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
+    step "Right-click menu and AI chat launcher"
+    "$REPO_DIR/venv/bin/aicmd" desktop install
+    "$REPO_DIR/venv/bin/python" -c "import tkinter" 2>/dev/null \
+        || echo "note: the result window needs tkinter: install python3-tk (Debian, Ubuntu) or python3-tkinter (Fedora)"
+    command -v pdftotext >/dev/null \
+        || echo "note: to read PDF files, install poppler-utils (Debian, Ubuntu, Fedora) or poppler (Arch)"
+fi
+
 # ── llama-server ────────────────────────────────────────────────────────────
 step "Installing llama-server $LLAMA_VERSION"
 if [[ -x $LLAMA_DIR/llama-server ]]; then
@@ -89,8 +99,8 @@ preset=$'version = 1\n\n[*]\nc = 4096\nnp = 1\nt = '"$(nproc)"$'\nsleep-idle-sec
 for m in $MODELS; do
     case $m in
     fast)
-        download "$HF/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q8_0.gguf" "$MODELS_DIR/qwen2.5-0.5b-instruct-q8_0.gguf"
-        preset+=$'\n\n; quick everyday tasks\n[fast]\nmodel = '"$MODELS_DIR/qwen2.5-0.5b-instruct-q8_0.gguf"$'\nload-on-startup = true' ;;
+        download "$HF/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_0.gguf" "$MODELS_DIR/qwen2.5-0.5b-instruct-q4_0.gguf"
+        preset+=$'\n\n; quick everyday tasks\n[fast]\nmodel = '"$MODELS_DIR/qwen2.5-0.5b-instruct-q4_0.gguf"$'\nload-on-startup = true' ;;
     smart)
         download "$HF/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_0.gguf" "$MODELS_DIR/qwen2.5-1.5b-instruct-q4_0.gguf"
         preset+=$'\n\n; better quality, about 2x slower\n[smart]\nmodel = '"$MODELS_DIR/qwen2.5-1.5b-instruct-q4_0.gguf" ;;
