@@ -13,6 +13,7 @@ dependencies = ["typer", "httpx", "pyyaml"]
 
 [project.optional-dependencies]
 test = ["pytest"]
+speech = ["piper-tts"]  # aicmd speak; runs without AVX
 
 [project.scripts]
 aicmd = "aicmd.cli:app"

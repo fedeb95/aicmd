@@ -15,7 +15,10 @@ DEFAULTS = {
     "remote_url": "https://openrouter.ai/api/v1",
     "remote_model": "openrouter/free",
     "openrouter_key": None,
-    "timeout": 600,             # seconds; CPU inference plus a model swap can be slow
+    "timeout": 600,
+    # Piper voice for `aicmd speak`: a name in ~/models/voices, or the path of an .onnx file
+    "voice": "it_IT-ugo-medium",
+    "voices_dir": "~/models/voices",             # seconds; CPU inference plus a model swap can be slow
 }
 
 

@@ -1,4 +1,4 @@
-"""Plain text out of the files people actually have: PDF, Word, LibreOffice, web pages.
+"""Plain text out of the files people actually have: PDF, Word, LibreOffice, web pages, EPUB books.
 
 Standard library only, except PDF, which needs the pdftotext program (poppler-utils).
 """
@@ -23,11 +23,17 @@ def read(path: Path) -> str:
         return office(path, "word/document.xml", "p", "t")
     if suffix in (".odt", ".ott", ".odp", ".ods"):
         return office(path, "content.xml", ("p", "h"), None)
+    if suffix == ".epub":
+        from . import epub
+        try:
+            return epub.text(path)
+        except epub.EpubError as e:
+            raise DocumentError(str(e))
     if suffix in (".html", ".htm", ".xhtml"):
         return web(path.read_text(encoding="utf-8", errors="replace"))
     data = path.read_bytes()
     if b"\0" in data[:4096]:
-        raise DocumentError(f"{path.name} is not a text file (supported: text, PDF, DOCX, ODT, HTML)")
+        raise DocumentError(f"{path.name} is not a text file (supported: text, PDF, DOCX, ODT, HTML, EPUB)")
     return data.decode("utf-8", errors="replace")
 
 

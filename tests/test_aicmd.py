@@ -330,3 +330,152 @@ def test_answer_in_the_wrong_language_is_asked_again(monkeypatch):
     assert "Portuguese instead of English" in result.stderr
     assert calls[1][1] == 0.0 and calls[1][0][0]["content"].endswith("Write only in English.")
     assert cli.language.code("italiano") == "it" and cli.language.code("Italian") == "it"
+
+
+# ── EPUB books and speech ─────────────────────────────────────────────────────
+import zipfile
+
+from aicmd import epub, speak as speech
+
+PAGE = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title><style>p {{}}</style></head>
+<body>{}</body></html>"""
+
+
+def make_epub(path, pages, ncx=None, nav=None):
+    """pages: {name: body}; reading order = dict order."""
+    items = "".join(f'<item id="{n}" href="Text/{n}" media-type="application/xhtml+xml"/>' for n in pages)
+    spine = "".join(f'<itemref idref="{n}"/>' for n in pages)
+    if ncx:
+        items += '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>'
+    if nav:
+        items += '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("mimetype", "application/epub+zip")
+        z.writestr("META-INF/container.xml", '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                   '<rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>')
+        z.writestr("OEBPS/content.opf", f'<package xmlns="http://www.idpf.org/2007/opf"><manifest>{items}</manifest>'
+                   f'<spine{" toc=\"ncx\"" if ncx else ""}>{spine}</spine></package>')
+        for name, body in pages.items():
+            z.writestr(f"OEBPS/Text/{name}", PAGE.format(body))
+        if ncx:
+            points = "".join(f'<navPoint><navLabel><text>{t}</text></navLabel><content src="Text/{src}"/>{sub}</navPoint>'
+                             for t, src, sub in ncx)
+            z.writestr("OEBPS/toc.ncx", f'<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap>{points}</navMap></ncx>')
+        if nav:
+            z.writestr("OEBPS/nav.xhtml", PAGE.format(nav))
+    return path
+
+
+def test_epub_chapters_follow_the_ncx_and_leave_out_footnotes(tmp_path):
+    book = make_epub(tmp_path / "b.epub", {
+        "cover.xhtml": "<p>Il Libro</p>",
+        "c1.xhtml": '<h2><small>Capitolo primo</small><br/> Preliminari</h2>'
+                    '<p>Testo con una <nobr>nota<a href="#n1" id="r1"><sup> 1 </sup></a></nobr> e un '
+                    '<a href="c2.xhtml#x">collegamento</a>.</p><h4>Note</h4>'
+                    '<p class="x"> <a href="#r1" id="n1"><sup>1</sup></a><span>Il testo della nota.</span></p>',
+        "c1b.xhtml": "<p>Seguito del primo capitolo.</p>",
+        "c2.xhtml": '<h2>Due</h2><p>Secondo<a epub:type="noteref" href="#f">[2]</a>.</p>'
+                    '<aside epub:type="footnote" id="f">Nota due.</aside>',
+    }, ncx=[("Copertina", "cover.xhtml", ""), ("Parte", "c1.xhtml",
+            '<navPoint><navLabel><text>Uno</text></navLabel><content src="Text/c1.xhtml#top"/></navPoint>'),
+            ("Due", "c2.xhtml", "")])
+    found = epub.chapters(book)
+    assert [(c.title, c.depth) for c in found] == [("Copertina", 0), ("Parte", 0), ("Due", 0)]
+    one = found[1].text
+    assert one.startswith("Capitolo primo\nPreliminari\n\nTesto con una nota e un collegamento.")
+    assert "Il testo della nota" not in one and "Note" not in one and "1" not in one
+    assert one.endswith("Seguito del primo capitolo.")  # a page with no entry belongs to the chapter before
+    assert found[2].text == "Due\n\nSecondo."
+
+
+def test_epub_nav_page_and_no_toc(tmp_path):
+    nav = ('<nav epub:type="toc"><ol><li><a href="Text/a.xhtml">Alfa</a><ol>'
+           '<li><a href="Text/b.xhtml">Beta</a></li></ol></li></ol></nav>')
+    found = epub.chapters(make_epub(tmp_path / "n.epub", {"a.xhtml": "<p>A</p>", "b.xhtml": "<p>B</p>"}, nav=nav))
+    assert [(c.title, c.depth, c.text) for c in found] == [("Alfa", 0, "A"), ("Beta", 1, "B")]
+    bare = epub.chapters(make_epub(tmp_path / "x.epub", {"a.xhtml": "<h1>Primo</h1><p>A</p>", "b.xhtml": "<p>B</p>"}))
+    assert [c.title for c in bare] == ["Primo", "B"]
+
+
+def test_epub_pick():
+    assert epub.pick("3", 5) == [3]
+    assert epub.pick("4-5, 1,4", 5) == [4, 5, 1]
+    assert epub.pick("3-", 5) == [3, 4, 5]
+    for bad in ("0", "6", "2-1", "a"):
+        with pytest.raises(ValueError):
+            epub.pick(bad, 5)
+
+
+def test_documents_read_epub_and_cli(tmp_path):
+    book = make_epub(tmp_path / "b.epub", {"a.xhtml": "<p>Primo.</p>", "b.xhtml": "<p>Secondo.</p>"},
+                     ncx=[("Uno", "a.xhtml", ""), ("Due", "b.xhtml", "")])
+    from aicmd import documents
+    assert documents.read(book) == "Primo.\n\nSecondo."
+    runner = CliRunner()
+    listed = runner.invoke(cli.app, ["chapters", str(book)])
+    assert listed.exit_code == 0 and "1  Uno" in listed.output and "2  Due" in listed.output
+    assert runner.invoke(cli.app, ["text", str(book), "-c", "2"]).output == "Secondo.\n"
+    assert runner.invoke(cli.app, ["text", str(book), "-c", "3"]).exit_code == 1
+
+
+def test_paragraphs_for_speech():
+    text = ("Capitolo primo\nPreliminari\n\nUna frase spezzata da un a capo\ncome nei PDF, con una paro-\n"
+            "la divisa.\n\n  \n\n— 12 —\n\nTitolo")
+    assert speech.paragraphs(text) == [
+        "Capitolo primo. Preliminari.",
+        "Una frase spezzata da un a capo come nei PDF, con una parola divisa.",
+        "— 12 —", "Titolo."]
+
+
+class FakeVoice:
+    rate = 1000
+
+    def speak(self, paras, picked):
+        for i in picked:
+            yield speech.Audio(i, bytes(2 * 500))  # half a second each
+
+
+def test_speak_plays_through_a_player_and_saves_wav(tmp_path, monkeypatch):
+    played = tmp_path / "played.raw"
+    monkeypatch.setattr(speech, "player", lambda rate: ["sh", "-c", f"cat > {played}"])
+    assert speech.run(["a", "b", "c"], FakeVoice(), None, picked=[1, 2]) == 1.0
+    assert played.stat().st_size == 2000
+    out = tmp_path / "out.wav"
+    assert speech.run(["a", "b"], FakeVoice(), out) == 1.0
+    import wave
+    with wave.open(str(out)) as w:
+        assert (w.getframerate(), w.getnframes()) == (1000, 1000)
+
+
+def test_find_voice(tmp_path, monkeypatch):
+    monkeypatch.setattr(speech, "VOICES_DIR", tmp_path)
+    (tmp_path / "it_IT-ugo-medium.onnx").write_bytes(b"")
+    (tmp_path / "it_IT-ugo-medium.onnx.json").write_text('{"language": {"code": "it_IT"}}')
+    assert speech.find_voice("ugo") == tmp_path / "it_IT-ugo-medium.onnx"
+    assert speech.voice_language(speech.find_voice("it_IT-ugo-medium")) == "it"
+    with pytest.raises(speech.SpeakError):
+        speech.find_voice("serena")
+
+
+def test_text_numbered_and_paragraphs(tmp_path):
+    f = tmp_path / "t.txt"
+    f.write_text("Primo.\n\nSecondo.\n\nTerzo.\n\nQuarto.\n\nQuinto.\n\nSesto.\n\nSettimo.\n\nOttavo.\n\nNono.\n\nDecimo.")
+    runner = CliRunner()
+    out = runner.invoke(cli.app, ["text", str(f), "-n"]).output
+    assert out.startswith("[ 1] Primo.\n\n[ 2] Secondo.") and out.endswith("[10] Decimo.\n")
+    assert runner.invoke(cli.app, ["text", str(f), "-p", "9-"]).output == "Nono.\n\nDecimo.\n"
+    assert runner.invoke(cli.app, ["text", str(f), "-n", "-p", "2"]).output == "[ 2] Secondo.\n"
+    bad = runner.invoke(cli.app, ["text", str(f), "-p", "11"])
+    assert bad.exit_code == 1 and "paragraphs 1 to 10" in bad.output
+
+
+def test_speak_picks_paragraphs(tmp_path, monkeypatch):
+    f = tmp_path / "t.txt"
+    f.write_text("Uno.\n\nDue.\n\nTre.")
+    seen = {}
+    monkeypatch.setattr(speech, "find_voice", lambda name: tmp_path / "v.onnx")
+    monkeypatch.setattr(speech, "Voice", lambda path, speed: "voice")
+    monkeypatch.setattr(speech, "run", lambda paras, voice, out, title, picked: seen.update(paras=paras, picked=picked) or 0.0)
+    assert CliRunner().invoke(cli.app, ["speak", str(f), "-p", "2-"]).exit_code == 0
+    assert seen == {"paras": ["Uno.", "Due.", "Tre."], "picked": [1, 2]}

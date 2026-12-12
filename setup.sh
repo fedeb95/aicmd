@@ -9,8 +9,10 @@
 #                  point it at an existing folder to reuse it
 #   MODELS_DIR     where the GGUF files go           (default ~/models)
 #   MODELS         which models to install           (default "fast smart vision")
+#   VOICES         Piper voices for `aicmd speak`    (default "it_IT-ugo-medium"; "" for none)
 #   PORT           server port                       (default 8080)
 #   SKIP_SERVICE=1 install files only, do not touch systemd
+#   SKIP_SPEECH=1  do not install Piper and its voices (no `aicmd speak`)
 #   SKIP_DESKTOP=1 do not add the right-click menu entries and the "AI chat" launcher
 set -euo pipefail
 
@@ -18,6 +20,7 @@ LLAMA_VERSION=${LLAMA_VERSION:-b9811}
 LLAMA_DIR=${LLAMA_DIR:-$HOME/.local/share/llama/llama-$LLAMA_VERSION}
 MODELS_DIR=${MODELS_DIR:-$HOME/models}
 MODELS=${MODELS:-fast smart vision}
+VOICES=${VOICES-it_IT-ugo-medium}
 PORT=${PORT:-8080}
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 CONFIG_DIR=$HOME/.config/llama
@@ -63,7 +66,8 @@ grep -qw avx /proc/cpuinfo || echo "note: no AVX on this CPU; expect a few token
 # ── aicmd ───────────────────────────────────────────────────────────────────
 step "Installing aicmd"
 [[ -x $REPO_DIR/venv/bin/python ]] || python3 -m venv "$REPO_DIR/venv"
-"$REPO_DIR/venv/bin/pip" install -q --disable-pip-version-check -e "$REPO_DIR"
+if [[ ${SKIP_SPEECH:-0} == 1 ]]; then extras=""; else extras="[speech]"; fi
+"$REPO_DIR/venv/bin/pip" install -q --disable-pip-version-check -e "$REPO_DIR$extras"
 mkdir -p "$HOME/.local/bin"
 ln -sf "$REPO_DIR/venv/bin/aicmd" "$HOME/.local/bin/aicmd"
 echo "aicmd -> $HOME/.local/bin/aicmd"
@@ -111,6 +115,22 @@ for m in $MODELS; do
     *) die "unknown model '$m' (choose from: fast smart vision)" ;;
     esac
 done
+
+# ── voices ──────────────────────────────────────────────────────────────────
+if [[ ${SKIP_SPEECH:-0} != 1 && -n $VOICES ]]; then
+    step "Downloading voices into $MODELS_DIR/voices"
+    mkdir -p "$MODELS_DIR/voices"
+    for v in $VOICES; do
+        case $v in
+        it_IT-ugo-medium) src="$HF/Einrich99/PiperTTS-UGO-Italian/resolve/main/medium/it_IT-ugo-medium" ;;
+        *_*-*-*) lang=${v%%-*}; rest=${v#*-}; name=${rest%-*}; quality=${rest##*-}
+                 src="$HF/rhasspy/piper-voices/resolve/main/${lang%%_*}/$lang/$name/$quality/$v" ;;  # official voices
+        *) die "unknown voice '$v' (use a Piper voice name such as it_IT-ugo-medium or it_IT-paola-medium)" ;;
+        esac
+        download "$src.onnx" "$MODELS_DIR/voices/$v.onnx"
+        download "$src.onnx.json" "$MODELS_DIR/voices/$v.onnx.json"
+    done
+fi
 
 # ── service ─────────────────────────────────────────────────────────────────
 step "Configuring the llama-server service"

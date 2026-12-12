@@ -512,6 +512,122 @@ def recipe(ingredients: Annotated[str, typer.Argument(help="Available ingredient
     respond(job, lambda: job.show(build(request)))
 
 
+# ── books and speech ─────────────────────────────────────────────────────────
+ChapterOpt = Annotated[Optional[str], typer.Option(
+    "--chapter", "-c", help="EPUB books: which chapters, e.g. 3, 3-5 or 1,4 (see aicmd chapters).")]
+
+
+def book_chapters(file: Path) -> list:
+    from . import epub
+    if file.suffix.lower() != ".epub":
+        fail(f"{file.name} is not an EPUB book (--chapter and chapters work on .epub files)")
+    try:
+        return epub.chapters(file)
+    except epub.EpubError as e:
+        fail(str(e))
+
+
+def chosen_text(file: Optional[Path], chapter: Optional[str]) -> tuple:
+    """(text, title) of the input, or of the chosen chapters of a book."""
+    if chapter is None:
+        return read_input(file), None
+    if file is None:
+        raise typer.BadParameter("--chapter needs an EPUB file")
+    from . import epub
+    found = book_chapters(file)
+    try:
+        numbers = epub.pick(chapter, len(found))
+    except ValueError as e:
+        fail(str(e))
+    text = "\n\n".join(found[n - 1].text for n in numbers)
+    if not text.strip():
+        fail(f"chapter {chapter} has no text")
+    return text, " · ".join(found[n - 1].title for n in numbers)
+
+
+@app.command()
+def chapters(book: Annotated[Path, typer.Argument(help="EPUB book.", exists=True, dir_okay=False)]):
+    """List the chapters of an EPUB book, with their length and about how long they take to read aloud."""
+    from . import speak as speech
+    for n, c in enumerate(book_chapters(book), 1):
+        title = "  " * c.depth + c.title
+        typer.echo(f"{n:3}  {title[:64]:64} {c.words:7,} words  ~{speech.minutes(c.words):4.0f} min".replace(",", "."))
+
+
+ParagraphOpt = Annotated[Optional[str], typer.Option(
+    "--paragraph", "-p", help="Which paragraphs, e.g. 12, 12-14, 12- (to the end) or 1,4; "
+                              "numbers as shown by aicmd text --numbered.")]
+
+
+@app.command()
+def text(file: Annotated[Path, typer.Argument(help="File to read: text, PDF, DOCX, ODT, HTML, EPUB.",
+                                              exists=True, dir_okay=False)],
+         chapter: ChapterOpt = None, paragraph: ParagraphOpt = None,
+         number: Annotated[bool, typer.Option("--numbered", "-n", help="Number the paragraphs, as speak counts them.")] = False):
+    """Print the plain text of a file, or of some chapters of a book, to pipe into other commands:
+    aicmd text book.epub -c 3 | aicmd summarize"""
+    body = chosen_text(file, chapter)[0]
+    if not (number or paragraph):
+        typer.echo(body)
+        return
+    from . import epub, speak as speech
+    paras = speech.paragraphs(body)
+    try:
+        picked = epub.pick(paragraph, len(paras), "paragraph") if paragraph else range(1, len(paras) + 1)
+    except ValueError as e:
+        fail(str(e))
+    width = len(str(len(paras)))
+    typer.echo("\n\n".join(f"[{n:>{width}}] {paras[n - 1]}" if number else paras[n - 1] for n in picked))
+
+
+@app.command()
+def speak(file: InputFile = None, chapter: ChapterOpt = None,
+          output: Annotated[Optional[Path], typer.Option(
+              "--output", "-o", help="Save to this file instead of playing: .mp3, .opus, .ogg, .m4a, .flac or .wav.")] = None,
+          voice: Annotated[Optional[str], typer.Option(
+              "--voice", "-v", help="Piper voice: a name in ~/models/voices (or part of it), or an .onnx file.")] = None,
+          speed: Annotated[float, typer.Option(help="Speaking speed, e.g. 0.9 or 1.2.", min=0.5, max=2.0)] = 1.0,
+          paragraph: ParagraphOpt = None,
+          title: Annotated[Optional[str], typer.Option(help="Title to store in the audio file "
+                                                            "(default: the chapter's title).")] = None):
+    """Read text aloud, one paragraph at a time, or save it as an audio file.
+
+    aicmd speak book.epub -c 3            plays chapter 3 while making the rest
+    aicmd speak book.epub -c 3 -o c3.mp3  saves it
+    aicmd speak book.epub -c 3 -p 12-     plays it from paragraph 12
+    aicmd summarize notes.txt | aicmd speak"""
+    from . import speak as speech
+    body, chapter_title = chosen_text(file, chapter)
+    paras = speech.paragraphs(body)
+    if not paras:
+        fail("nothing to read aloud")
+    from . import epub
+    try:
+        picked = [n - 1 for n in epub.pick(paragraph, len(paras), "paragraph")] if paragraph else list(range(len(paras)))
+    except ValueError as e:
+        fail(str(e))
+    try:
+        path = speech.find_voice(voice or config.load()["voice"])
+        voice_lang = speech.voice_language(path)
+        text_lang = language.code(language.name(body))
+        if voice_lang and text_lang and voice_lang != text_lang:
+            note(f"the text looks {language.name(body)}, but the voice {path.stem} speaks {voice_lang}: "
+                 f"pick another with --voice")
+        if output and output.suffix.lower() not in speech.CODECS and output.suffix.lower() != ".wav":
+            fail(f"cannot save {output.suffix or 'files without an extension'}: use .mp3, .opus, .ogg, .m4a, .flac or .wav")
+        words = sum(len(paras[i].split()) for i in picked)
+        count = f"{len(picked)} of {len(paras)} paragraphs" if paragraph else f"{len(paras)} paragraphs"
+        note(f"{count}, about {speech.clock(speech.minutes(words) * 60 / speed)} "
+             f"of audio, voice {path.stem}" + (f" → {output}" if output else ""))
+        seconds = speech.run(paras, speech.Voice(path, speed), output, title or chapter_title, picked)
+    except speech.SpeakError as e:
+        fail(str(e))
+    except KeyboardInterrupt:
+        raise typer.Exit(130)
+    if output:
+        note(f"saved {speech.clock(seconds)} of audio to {output}")
+
+
 @app.command()
 def models():
     """List the models offered by the local server."""

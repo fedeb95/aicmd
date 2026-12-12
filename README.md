@@ -91,6 +91,9 @@ for now; the window itself is plain Python and should work elsewhere too.
 | `explain` | explains a command, an error, a term, a file | `aicmd explain "chmod +x run.sh"` |
 | `describe` | describes an image, or answers about it | `aicmd describe photo.jpg -p "how many cows?"` |
 | `recipe` | proposes a recipe from your ingredients | `aicmd recipe "eggs, tomato, pasta" -p 2` |
+| `speak` | reads text aloud, or saves it as an audio file | `aicmd speak book.epub -c 3 -o ch3.mp3` |
+| `chapters` | lists the chapters of an EPUB book | `aicmd chapters book.epub` |
+| `text` | prints the plain text of a file or of some chapters | `aicmd text book.epub -c 3` |
 | `models` | lists the local models | `aicmd models` |
 | `desktop` | adds or removes the file manager entries | `aicmd desktop install` |
 | `window` | runs a command on a file and shows the answer in a window | `aicmd window summarize report.pdf` |
@@ -100,7 +103,8 @@ Text commands read a file if you give one, or else what is piped in:
 goes to standard output, so it can be saved or piped on:
 `aicmd translate --to English it.txt > en.txt`.
 
-Files can be plain text, PDF, Word (`.docx`), LibreOffice (`.odt`) or web pages (`.html`).
+Files can be plain text, PDF, Word (`.docx`), LibreOffice (`.odt`), web pages (`.html`) or
+EPUB books (`.epub`, footnotes left out).
 PDF needs the `pdftotext` program (package `poppler-utils`, or `poppler` on Arch), and works
 only on PDFs that contain text, not on scanned pages.
 
@@ -123,6 +127,42 @@ Run `aicmd <command> --help` for all its options. The common ones:
 | `--timeout S` | seconds to wait before giving up |
 | `--cut` | text commands: for long input, read only the part that fits (see [Long input](#long-input)) |
 | `--lang Italian` | `explain` and `recipe`: the answer language (default: the language of the text) |
+
+
+## Books and audio
+
+`speak` reads text aloud with [Piper](https://github.com/OHF-Voice/piper1-gpl), a speech
+synthesizer that runs on the CPU, also without AVX. It works one paragraph at a time:
+playback starts at once while the next paragraphs are made. On the J4125 the Italian voice
+`it_IT-ugo-medium` speaks about 3.5 times faster than real time, so a 35-minute chapter is
+saved in about 10 minutes.
+
+```bash
+aicmd chapters book.epub                      # chapters, words, minutes when read aloud
+aicmd speak book.epub -c 8                    # read chapter 8 aloud
+aicmd speak book.epub -c 8 -o ch08.mp3        # save it (.mp3, .opus, .ogg, .m4a, .flac, .wav)
+aicmd speak book.epub -c 8 -p 12-             # from paragraph 12 (also -p 12, -p 12-14, -p 3,7)
+aicmd text book.epub -c 8 -n                  # the chapter with its paragraphs numbered
+aicmd text book.epub -c 8 | aicmd summarize   # other commands work on chapters through a pipe
+
+# a podcast episode: a short spoken introduction, then the chapter
+{ aicmd text book.epub -c 8 | aicmd summarize --cut; echo; aicmd text book.epub -c 8; } | aicmd speak -o ep08.mp3
+
+# every chapter, one file each
+for n in $(seq 8 21); do aicmd speak book.epub -c $n -o "ch$(printf %02d $n).mp3"; done
+```
+
+While speaking, the status line shows the paragraph being played: if one sounds wrong,
+`-p` makes it again (`-p 12 -o fix.mp3`), or starts again there (`-p 12-`). The numbers are
+the same that `aicmd text -n` prints. `--speed` sets the pace (e.g. `0.9`, `1.1`). The chapter's title
+is stored in the audio file.
+
+Voices are a `.onnx` file plus its `.onnx.json`, kept in `~/models/voices`. Setup downloads
+`it_IT-ugo-medium`; set `VOICES="it_IT-ugo-medium it_IT-paola-medium"` before running it for
+more (official Piper voices by name), or copy any Piper voice into the folder. Choose one
+with `--voice ugo` (part of the name is enough), or for good with `voice:` in
+`~/.aicmd.yaml`. aicmd warns when the text's language does not match the voice.
+`ffmpeg` is needed for every format except `.wav`; playing needs `pw-play`, `paplay` or `aplay`.
 
 ## What to expect
 
@@ -288,9 +328,10 @@ On processors without AVX, prefer Q4_0 or Q8_0 files: Q4_K_M ran about twice as 
 
 ### What setup.sh does
 
-1. installs aicmd in `./venv` and links the command into `~/.local/bin`;
+1. installs aicmd in `./venv`, with Piper for `speak`, and links the command into `~/.local/bin`;
 2. downloads the prebuilt llama.cpp release `b9811` (CPU build) into `~/.local/share/llama/`;
-3. downloads the three models into `~/models`;
+3. downloads the three models into `~/models`, and the voice `it_IT-ugo-medium` (64 MB) into
+   `~/models/voices`;
 4. writes `~/.config/llama/models.ini` and the service `~/.config/systemd/user/llama-server.service`,
    first backing up any different version of either file;
 5. on a desktop, adds the right-click menu entries and the "AI chat" launcher
@@ -305,6 +346,8 @@ LLAMA_DIR=~/llama-b9811 ./setup.sh           # reuse a llama.cpp folder you alre
 MODELS_DIR=/data/models PORT=8081 ./setup.sh # other model folder or port
 SKIP_SERVICE=1 ./setup.sh                    # files only, don't touch systemd
 SKIP_DESKTOP=1 ./setup.sh                    # no right-click menu entries or launcher
+SKIP_SPEECH=1 ./setup.sh                     # no Piper and no voices (no aicmd speak)
+VOICES="it_IT-ugo-medium it_IT-paola-medium" ./setup.sh  # more voices
 ```
 
 ### Manual setup
@@ -391,6 +434,8 @@ remote_url: https://openrouter.ai/api/v1
 remote_model: openrouter/free
 openrouter_key:                # needed only for -r
 timeout: 600
+voice: it_IT-ugo-medium        # for speak: a name in voices_dir, or an .onnx path
+voices_dir: ~/models/voices    # set it if you ran setup with another MODELS_DIR
 ```
 
 ## Uninstall
