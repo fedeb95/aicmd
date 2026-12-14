@@ -65,7 +65,9 @@ def name(text: str) -> str | None:
 
 
 NATIVE = {"english": "en", "italiano": "it", "español": "es", "espanol": "es", "français": "fr",
-          "francais": "fr", "deutsch": "de", "português": "pt", "portugues": "pt"}
+          "francais": "fr", "deutsch": "de", "português": "pt", "portugues": "pt",
+          # as Italians name them (the window asks in Italian on an Italian system)
+          "inglese": "en", "spagnolo": "es", "francese": "fr", "tedesco": "de", "portoghese": "pt"}
 
 
 def code(lang: str | None) -> str | None:

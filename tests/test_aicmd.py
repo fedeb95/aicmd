@@ -43,6 +43,14 @@ runner = CliRunner()
 
 
 @pytest.fixture(autouse=True)
+def english_system(monkeypatch):
+    """The window and menu follow the system's language: tests start from English."""
+    for var in ("LC_ALL", "LC_MESSAGES"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("LANG", "en_US.UTF-8")
+
+
+@pytest.fixture(autouse=True)
 def private_speed_file(tmp_path, monkeypatch):
     """Tests must not write their fake speeds and contexts into the user's cache."""
     from aicmd import speed
@@ -553,5 +561,128 @@ def test_wrong_custom_commands_are_skipped_with_a_warning(capsys):
 
 
 def test_builtin_names_include_every_command():
-    assert {"summarize", "proofread", "explain", "speak", "window"} <= cli.builtin_commands()
-    assert "recipe" not in cli.builtin_commands()
+    assert {"summarize", "proofread", "explain", "speak", "window"} <= cli.BUILTIN_COMMANDS
+    assert "recipe" not in cli.BUILTIN_COMMANDS  # even when the user's config defines it
+
+
+def test_player_prefers_paplay_when_a_pulse_server_answers(monkeypatch):
+    from aicmd import speak as speech
+    have = {"paplay", "pw-play", "aplay", "pactl"}
+    monkeypatch.setattr(speech.shutil, "which", lambda cmd: cmd if cmd in have else None)
+    answers = [0]
+    monkeypatch.setattr(speech.subprocess, "run", lambda *a, **kw: type("R", (), {"returncode": answers[0]})())
+    assert speech.player(22050)[0] == "paplay"
+    answers[0] = 1  # no pulse server: PipeWire's own player, told that the sound is raw
+    assert speech.player(22050)[:2] == ["pw-play", "--raw"]
+    have -= {"pw-play"}
+    assert speech.player(22050)[0] == "aplay"
+    have.clear()
+    with pytest.raises(speech.SpeakError):
+        speech.player(22050)
+
+
+
+# ── languages: English by default, Italian too ───────────────────────────────
+def test_window_and_menu_speak_italian_on_an_italian_system(tmp_path, monkeypatch):
+    from aicmd import desktop, gui, ui
+    assert ui.lang() == "en" and gui.user_language() == "English"
+    assert gui.friendly("part 3/7, about 55 s left")[0] == "Part 3 of 7"
+    monkeypatch.setenv("LANG", "it_IT.UTF-8")
+    assert ui.lang() == "it" and gui.user_language() == "italiano"
+    assert gui.default_answer("rewrite") == "formale"
+    assert gui.friendly("part 3/7, about 55 s left") == ("Parte 3 di 7", (2, 7), 55)
+    assert gui.friendly("the input is too long for the model (9,525 tokens, context 4,096): "
+                        "translating it in 7 parts, about 6 min.")[0] == "File lungo: traduzione in 7 parti"
+    assert gui.friendly("3 corrections")[0] == "3 correzioni"
+    assert gui.friendly("the input is too long for the model: reading only its first 40%")[0] == \
+        "Leggo solo il primo 40%"
+    monkeypatch.setenv("LC_ALL", "C")  # C is no language: LANG decides
+    assert ui.lang() == "it"
+    monkeypatch.setenv("LC_MESSAGES", "de_DE.UTF-8")  # anything else is English
+    monkeypatch.delenv("LC_ALL")
+    assert ui.lang() == "en"
+    for key in ui.WORDS["en"]:  # every text exists in Italian
+        assert key in ui.WORDS["it"], key
+
+    monkeypatch.setenv("LC_MESSAGES", "it_IT.UTF-8")
+    nautilus = tmp_path / "nautilus/scripts/AI"
+    monkeypatch.setattr(desktop, "SCRIPT_DIRS", {"nautilus": nautilus})
+    monkeypatch.setattr(desktop, "DOLPHIN", tmp_path / "kio/aicmd.desktop")
+    monkeypatch.setattr(desktop, "CHAT", tmp_path / "apps/aicmd-chat.desktop")
+    monkeypatch.setattr(desktop.shutil, "which", lambda program: program in ("nautilus", "dolphin"))
+    desktop.install("http://localhost:8080")
+    assert "window summarize" in (nautilus / "Riassumi").read_text()
+    dolphin = (tmp_path / "kio/aicmd.desktop").read_text()
+    assert "Name=Summarize\nName[it]=Riassumi\n" in dolphin
+    assert "Name[it]=Chat IA" in (tmp_path / "apps/aicmd-chat.desktop").read_text()
+
+
+def test_translate_names_the_language_in_english(server):
+    runner.invoke(cli.app, ["translate", "--to", "inglese"], input="Buongiorno a tutti")
+    runner.invoke(cli.app, ["translate", "--to", "Klingon"], input="Good morning")
+    assert "into English," in server[0]["messages"][0]["content"]
+    assert "into Klingon," in server[1]["messages"][0]["content"]
+
+
+def test_speak_picks_the_voice_for_the_texts_language(tmp_path, monkeypatch):
+    from aicmd import speak as speech
+    monkeypatch.setattr(speech, "VOICES_DIR", tmp_path)
+    for name, code in (("en_US-lessac-medium", "en_US"), ("it_IT-ugo-medium", "it_IT"), ("es_ES-davefx-medium", "es_ES")):
+        (tmp_path / f"{name}.onnx").write_bytes(b"")
+        (tmp_path / f"{name}.onnx.json").write_text(json.dumps({"language": {"code": code}}))
+    voices = {"en": "en_US-lessac-medium", "it": "it_IT-ugo-medium"}
+    assert speech.voice_for("it", voices) == "it_IT-ugo-medium"
+    assert speech.voice_for("es", voices) == "es_ES-davefx-medium"  # installed, though not configured
+    assert speech.voice_for("fr", voices) == speech.voice_for(None, voices) == "en_US-lessac-medium"
+    with pytest.raises(speech.SpeakError, match="aicmd voices add en_GB-alan-medium"):
+        speech.find_voice("en_GB-alan-medium")
+
+
+def test_voice_names_and_where_they_download_from():
+    from aicmd import speak as speech
+    assert speech.voice_url("en_US-lessac-medium") == \
+        "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium"
+    assert speech.voice_url("en_GB-northern_english_male-medium").endswith(
+        "/en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium")
+    assert speech.voice_url("it_IT-riccardo-x_low").endswith("/it/it_IT/riccardo/x_low/it_IT-riccardo-x_low")
+    assert "Einrich99" in speech.voice_url("it_IT-ugo-medium")
+    assert speech.voice_url("lessac") is None and speech.voice_url("../../etc-passwd-medium") is None
+
+
+def test_voices_add_downloads_once_and_reports_missing_voices(tmp_path, monkeypatch):
+    from aicmd import speak as speech
+    monkeypatch.setattr(speech, "VOICES_DIR", tmp_path / "voices")
+    monkeypatch.setattr(config, "PATH", tmp_path / "missing.yaml")
+    fetched = []
+
+    def handler(request):
+        fetched.append(request.url.path)
+        if "nobody" in request.url.path:
+            return httpx.Response(404)
+        if request.url.path.endswith(".json"):
+            return httpx.Response(200, json={"language": {"code": "en_US"}})
+        return httpx.Response(200, content=b"model")
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(httpx, "stream", lambda method, url, **kw: client.stream(method, url))
+
+    listed = runner.invoke(cli.app, ["voices"]).output
+    assert "en_US-lessac-medium" in listed and "not installed: aicmd voices add en_US-lessac-medium" in listed
+    result = runner.invoke(cli.app, ["voices", "add", "en_US-lessac-medium"])
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / "voices/en_US-lessac-medium.onnx").read_bytes() == b"model"
+    assert not list((tmp_path / "voices").glob("*.part"))
+    assert "added en_US-lessac-medium (English)" in result.output
+    runner.invoke(cli.app, ["voices", "add", "en_US-lessac-medium"])
+    assert len(fetched) == 2  # already there: not downloaded again
+    assert "en_US-lessac-medium          English    reads English text" in runner.invoke(cli.app, ["voices"]).output
+    result = runner.invoke(cli.app, ["voices", "add", "en_US-nobody-medium"])
+    assert result.exit_code == 1 and "there is no voice" in result.output
+    assert not list((tmp_path / "voices").glob("*nobody*"))
+
+
+def test_config_voices_keep_the_defaults(tmp_path, monkeypatch):
+    path = tmp_path / "aicmd.yaml"
+    path.write_text("voices:\n  it: it_IT-paola-medium\n")
+    monkeypatch.setattr(config, "PATH", path)
+    monkeypatch.setenv("AICMD_VOICES", "ignored")
+    assert config.load()["voices"] == {"en": "en_US-lessac-medium", "it": "it_IT-paola-medium"}

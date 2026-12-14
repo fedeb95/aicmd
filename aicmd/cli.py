@@ -428,8 +428,9 @@ def translate(to: Annotated[str, typer.Option("--to", "-t", help="Target languag
     """Translate text. Long text is translated part by part."""
     text = read_input(file)
     job = Job(model=model, remote=remote, max_tokens=max_tokens, timeout=timeout, temperature=0.1)
-    build = task(f"Translate the following text into {to}, keeping its formatting.")
     job.expect = language.code(to)
+    to = language.NAMES.get(job.expect, to)  # 'inglese', 'en' -> 'English': what models follow best
+    build = task(f"Translate the following text into {to}, keeping its formatting.")
     respond(job, lambda: cut(job, build, text, "head") if cut_input
             else each_part(job, build, text, doing="translating it"))
 
@@ -586,12 +587,14 @@ def speak(file: InputFile = None, chapter: ChapterOpt = None,
     except ValueError as e:
         fail(str(e))
     try:
-        path = speech.find_voice(voice or config.load()["voice"])
+        cfg = config.load()
+        text_lang = language.detect(body)
+        path = speech.find_voice(voice or cfg["voice"] or speech.voice_for(text_lang, cfg["voices"]))
         voice_lang = speech.voice_language(path)
-        text_lang = language.code(language.name(body))
         if voice_lang and text_lang and voice_lang != text_lang:
-            note(f"the text looks {language.name(body)}, but the voice {path.stem} speaks {voice_lang}: "
-                 f"pick another with --voice")
+            note(f"the text looks {language.name(body)}, but the voice {path.stem} speaks "
+                 f"{language.NAMES.get(voice_lang, voice_lang)}: pick another with --voice, or add one "
+                 f"with aicmd voices add (listen to them at {speech.SAMPLES})")
         if output and output.suffix.lower() not in speech.CODECS and output.suffix.lower() != ".wav":
             fail(f"cannot save {output.suffix or 'files without an extension'}: use .mp3, .opus, .ogg, .m4a, .flac or .wav")
         words = sum(len(paras[i].split()) for i in picked)
@@ -605,6 +608,68 @@ def speak(file: InputFile = None, chapter: ChapterOpt = None,
         raise typer.Exit(130)
     if output:
         note(f"saved {speech.clock(seconds)} of audio to {output}")
+
+
+voices_app = typer.Typer(help="List the voices for speak, or download more.", no_args_is_help=False)
+app.add_typer(voices_app, name="voices")
+
+
+@voices_app.callback(invoke_without_command=True)
+def voices(ctx: typer.Context):
+    """List the voices for speak, and which one reads each language.
+    aicmd voices add en_GB-alan-medium   downloads another voice"""
+    if ctx.invoked_subcommand:
+        return
+    from . import speak as speech
+    cfg = config.load()
+    try:  # voice: in the config reads every text
+        forced = speech.find_voice(cfg["voice"]).stem if cfg["voice"] else None
+    except speech.SpeakError as e:
+        fail(f"voice: in {config.PATH}: {e}")
+    by_language = {} if forced else cfg["voices"]
+    have = speech.installed()
+    for name in have:
+        lang = speech.voice_language(speech.voices_dir() / f"{name}.onnx")
+        reads = [language.NAMES.get(code, code) for code, voice in by_language.items() if voice == name]
+        use = ("reads every text (voice: in ~/.aicmd.yaml)" if name == forced else
+               f"reads {' and '.join(reads)} text" if reads else "")
+        typer.echo(f"{name:<28} {language.NAMES.get(lang, lang or '?'):<10} {use}".rstrip())
+    for code, name in by_language.items():
+        if name not in have:
+            typer.echo(f"{name:<28} {language.NAMES.get(code, code):<10} not installed: aicmd voices add {name}")
+    if not have and not by_language:
+        typer.echo(f"no voices in {speech.voices_dir()}: aicmd voices add en_US-lessac-medium")
+
+
+@voices_app.command("add")
+def voices_add(names: Annotated[list[str], typer.Argument(
+        help="Piper voice names, e.g. en_US-lessac-medium it_IT-paola-medium.")]):
+    """Download voices into the voices folder (about 20-120 MB each). Listen to them first at
+    https://rhasspy.github.io/piper-samples"""
+    from . import speak as speech
+    tty = sys.stderr.isatty()
+
+    def progress(message: str) -> None:
+        if tty:
+            sys.stderr.write(f"\r\033[Kaicmd: downloading {message}")
+            sys.stderr.flush()
+
+    for name in names:
+        if name in speech.installed():
+            note(f"{name} is already installed")
+            continue
+        try:
+            path = speech.download_voice(name, progress)
+        except speech.SpeakError as e:
+            if tty:
+                sys.stderr.write("\r\033[K")
+            fail(str(e))
+        except KeyboardInterrupt:
+            raise typer.Exit(130)
+        if tty:
+            sys.stderr.write("\r\033[K")
+        lang = speech.voice_language(path)
+        note(f"added {name} ({language.NAMES.get(lang, lang or 'unknown language')}) to {path.parent}")
 
 
 @app.command()
@@ -759,12 +824,12 @@ def add_custom_commands(target: typer.Typer, commands, taken: set) -> None:
         taken.add(name)
 
 
-def builtin_commands() -> set:
-    return {c.name or c.callback.__name__.replace("_", "-") for c in app.registered_commands}
-
+# taken before the custom commands are added to the app
+BUILTIN_COMMANDS = frozenset([c.name or c.callback.__name__.replace("_", "-") for c in app.registered_commands]
+                             + [g.name for g in app.registered_groups])
 
 try:
     _custom = config.load().get("commands")
 except Exception:  # an unreadable config: the commands that use it will report it
     _custom = None
-add_custom_commands(app, _custom, builtin_commands())
+add_custom_commands(app, _custom, set(BUILTIN_COMMANDS))

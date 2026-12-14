@@ -15,19 +15,23 @@ DEFAULTS = {
     "remote_url": "https://openrouter.ai/api/v1",
     "remote_model": "openrouter/free",
     "openrouter_key": None,
-    "timeout": 600,
-    # Piper voice for `aicmd speak`: a name in ~/models/voices, or the path of an .onnx file
-    "voice": "it_IT-ugo-medium",
-    "voices_dir": "~/models/voices",             # seconds; CPU inference plus a model swap can be slow
+    "timeout": 600,  # seconds; CPU inference plus a model swap can be slow
+    # Piper voices for `aicmd speak`, by language of the text; English for any other language
+    "voices": {"en": "en_US-lessac-medium", "it": "it_IT-ugo-medium"},
+    "voice": None,  # one voice for every text: a name in voices_dir, or the path of an .onnx file
+    "voices_dir": "~/models/voices",
 }
 
 
 def load() -> dict:
     cfg = dict(DEFAULTS)
     if PATH.is_file():
-        cfg.update(yaml.safe_load(PATH.read_text(encoding="utf-8")) or {})
+        for key, value in (yaml.safe_load(PATH.read_text(encoding="utf-8")) or {}).items():
+            if isinstance(DEFAULTS.get(key), dict) and isinstance(value, dict):
+                value = {**DEFAULTS[key], **value}  # voices: {it: ...} keeps the English default
+            cfg[key] = value
     for key in DEFAULTS:
         value = os.getenv(f"AICMD_{key.upper()}")
-        if value:
+        if value and not isinstance(DEFAULTS[key], dict):
             cfg[key] = value
     return cfg

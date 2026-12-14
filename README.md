@@ -72,6 +72,11 @@ each part's summary as soon as it is ready, and **Read only part of it (faster)*
 quicker answer from the beginning of the file (the end, for Ask) instead of all of it.
 See [Long input](#long-input).
 
+On a computer set to Italian, the menu and the window are in Italian (**Riassumi**,
+**Traduci…**, **Correggi**…), and Translate suggests `italiano`. Everywhere else they are in
+English. The menu takes its language when it is added: after changing the system's
+language, run `aicmd desktop install` again.
+
 To add the entries by hand, or to take them away: `aicmd desktop install`,
 `aicmd desktop remove` (it removes only what it added).
 
@@ -91,6 +96,7 @@ for now; the window itself is plain Python and should work elsewhere too.
 | `explain` | explains a command, an error, a term, a file | `aicmd explain "chmod +x run.sh"` |
 | `describe` | describes an image, or answers about it | `aicmd describe photo.jpg -p "how many cows?"` |
 | `speak` | reads text aloud, or saves it as an audio file | `aicmd speak book.epub -c 3 -o ch3.mp3` |
+| `voices` | lists the voices for `speak`, or downloads more | `aicmd voices add en_GB-alan-medium` |
 | `chapters` | lists the chapters of an EPUB book | `aicmd chapters book.epub` |
 | `text` | prints the plain text of a file or of some chapters | `aicmd text book.epub -c 3` |
 | `models` | lists the local models | `aicmd models` |
@@ -115,9 +121,11 @@ when its output goes to a file or a pipe: `aicmd proofread draft.txt > fixed.txt
 `--diff` or `--text` to choose. It uses the `smart` model unless you pick another: `fast`
 also "corrects" words that were right.
 
-Answers come in the language of your text or question. aicmd recognizes English, Italian,
-Spanish, French, German and Portuguese and tells the model which one to use; small models
-tend to drift into English otherwise. Use `--lang` (on `explain`) to choose.
+Answers come in the language of your text or question: aicmd recognizes it and tells the
+model which one to use, since small models tend to drift into English otherwise. English
+and Italian are the supported languages, the ones aicmd is tested in and has voices for.
+Spanish, French, German and Portuguese are recognized too, but the small models are weaker
+in them. Use `--lang` (on `explain`) to choose.
 
 Run `aicmd <command> --help` for all its options. The common ones:
 
@@ -135,9 +143,10 @@ Run `aicmd <command> --help` for all its options. The common ones:
 
 `speak` reads text aloud with [Piper](https://github.com/OHF-Voice/piper1-gpl), a speech
 synthesizer that runs on the CPU, also without AVX. It works one paragraph at a time:
-playback starts at once while the next paragraphs are made. On the J4125 the Italian voice
-`it_IT-ugo-medium` speaks about 3.5 times faster than real time, so a 35-minute chapter is
-saved in about 10 minutes.
+playback starts at once while the next paragraphs are made. On the J4125 a medium voice
+speaks about 3.5 times faster than real time, so a 35-minute chapter is saved in about
+10 minutes. The voice follows the language of the text: `en_US-lessac-medium` for English,
+`it_IT-ugo-medium` for Italian (see [Voices](#voices)).
 
 ```bash
 aicmd chapters book.epub                      # chapters, words, minutes when read aloud
@@ -159,12 +168,37 @@ While speaking, the status line shows the paragraph being played: if one sounds 
 the same that `aicmd text -n` prints. `--speed` sets the pace (e.g. `0.9`, `1.1`). The chapter's title
 is stored in the audio file.
 
-Voices are a `.onnx` file plus its `.onnx.json`, kept in `~/models/voices`. Setup downloads
-`it_IT-ugo-medium`; set `VOICES="it_IT-ugo-medium it_IT-paola-medium"` before running it for
-more (official Piper voices by name), or copy any Piper voice into the folder. Choose one
-with `--voice ugo` (part of the name is enough), or for good with `voice:` in
-`~/.aicmd.yaml`. aicmd warns when the text's language does not match the voice.
-`ffmpeg` is needed for every format except `.wav`; playing needs `pw-play`, `paplay` or `aplay`.
+`ffmpeg` is needed for every format except `.wav`; playing needs `paplay`, `pw-play` or
+`aplay` (aicmd uses `paplay` when PulseAudio, or PipeWire's PulseAudio layer, is running).
+
+### Voices
+
+Setup downloads two voices, about 60 MB each, into `~/models/voices`: `en_US-lessac-medium`
+reads English text, `it_IT-ugo-medium` Italian text. `aicmd voices` lists the voices and
+what each one reads:
+
+```bash
+aicmd voices                                   # installed voices, and the default ones missing
+aicmd voices add en_GB-alan-medium             # download another (official Piper voices by name)
+aicmd speak story.txt --voice alan             # use it once (part of the name is enough)
+```
+
+Listen to the voices at <https://rhasspy.github.io/piper-samples> before you choose. A text in
+another language is read by an installed voice for that language if there is one, otherwise
+by the English voice, with a warning. To change the voice for a language, or to use one
+voice for everything, set it in `~/.aicmd.yaml`:
+
+```yaml
+voices:
+  it: it_IT-paola-medium     # Italian text; English keeps en_US-lessac-medium
+  es: es_ES-davefx-medium    # Spanish text
+```
+
+`voice: it_IT-ugo-medium` instead makes one voice read every text, whatever its language.
+
+Any Piper voice works: copy its `.onnx` and `.onnx.json` files into the folder, or give the
+`.onnx` file's path to `--voice`. aicmd does not download voices by itself, only when you
+run `aicmd voices add` (or setup).
 
 ## What to expect
 
@@ -383,8 +417,8 @@ On processors without AVX, prefer Q4_0 or Q8_0 files: Q4_K_M ran about twice as 
 
 1. installs aicmd in `./venv`, with Piper for `speak`, and links the command into `~/.local/bin`;
 2. downloads the prebuilt llama.cpp release `b9811` (CPU build) into `~/.local/share/llama/`;
-3. downloads the three models into `~/models`, and the voice `it_IT-ugo-medium` (64 MB) into
-   `~/models/voices`;
+3. downloads the three models into `~/models`, and the voices `en_US-lessac-medium` and
+   `it_IT-ugo-medium` (about 60 MB each) into `~/models/voices`;
 4. writes `~/.config/llama/models.ini` and the service `~/.config/systemd/user/llama-server.service`,
    first backing up any different version of either file;
 5. on a desktop, adds the right-click menu entries and the "AI chat" launcher
@@ -400,7 +434,7 @@ MODELS_DIR=/data/models PORT=8081 ./setup.sh # other model folder or port
 SKIP_SERVICE=1 ./setup.sh                    # files only, don't touch systemd
 SKIP_DESKTOP=1 ./setup.sh                    # no right-click menu entries or launcher
 SKIP_SPEECH=1 ./setup.sh                     # no Piper and no voices (no aicmd speak)
-VOICES="it_IT-ugo-medium it_IT-paola-medium" ./setup.sh  # more voices
+VOICES="en_GB-alan-medium it_IT-paola-medium" ./setup.sh  # other voices (VOICES="" for none)
 ```
 
 ### Manual setup
@@ -487,12 +521,16 @@ remote_url: https://openrouter.ai/api/v1
 remote_model: openrouter/free
 openrouter_key:                # needed only for -r
 timeout: 600
-voice: it_IT-ugo-medium        # for speak: a name in voices_dir, or an .onnx path
+voices:                        # for speak: the voice for each language of text
+  en: en_US-lessac-medium      #   (and for languages with no voice)
+  it: it_IT-ugo-medium
+voice:                         # one voice for every text instead: a name in voices_dir, or an .onnx path
 voices_dir: ~/models/voices    # set it if you ran setup with another MODELS_DIR
 ```
 
-`commands:` holds your own commands; see [Custom commands](#custom-commands). It cannot be
-set as an environment variable.
+`voices:` keeps the languages you leave out, so `voices: {it: it_IT-paola-medium}` changes
+only the Italian voice. `commands:` holds your own commands; see
+[Custom commands](#custom-commands). Neither can be set as an environment variable.
 
 ## Uninstall
 

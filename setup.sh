@@ -9,7 +9,7 @@
 #                  point it at an existing folder to reuse it
 #   MODELS_DIR     where the GGUF files go           (default ~/models)
 #   MODELS         which models to install           (default "fast smart vision")
-#   VOICES         Piper voices for `aicmd speak`    (default "it_IT-ugo-medium"; "" for none)
+#   VOICES         Piper voices for `aicmd speak`    (default "en_US-lessac-medium it_IT-ugo-medium"; "" for none)
 #   PORT           server port                       (default 8080)
 #   SKIP_SERVICE=1 install files only, do not touch systemd
 #   SKIP_SPEECH=1  do not install Piper and its voices (no `aicmd speak`)
@@ -20,7 +20,7 @@ LLAMA_VERSION=${LLAMA_VERSION:-b9811}
 LLAMA_DIR=${LLAMA_DIR:-$HOME/.local/share/llama/llama-$LLAMA_VERSION}
 MODELS_DIR=${MODELS_DIR:-$HOME/models}
 MODELS=${MODELS:-fast smart vision}
-VOICES=${VOICES-it_IT-ugo-medium}
+VOICES=${VOICES-en_US-lessac-medium it_IT-ugo-medium}
 PORT=${PORT:-8080}
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 CONFIG_DIR=$HOME/.config/llama
@@ -119,17 +119,8 @@ done
 # ── voices ──────────────────────────────────────────────────────────────────
 if [[ ${SKIP_SPEECH:-0} != 1 && -n $VOICES ]]; then
     step "Downloading voices into $MODELS_DIR/voices"
-    mkdir -p "$MODELS_DIR/voices"
-    for v in $VOICES; do
-        case $v in
-        it_IT-ugo-medium) src="$HF/Einrich99/PiperTTS-UGO-Italian/resolve/main/medium/it_IT-ugo-medium" ;;
-        *_*-*-*) lang=${v%%-*}; rest=${v#*-}; name=${rest%-*}; quality=${rest##*-}
-                 src="$HF/rhasspy/piper-voices/resolve/main/${lang%%_*}/$lang/$name/$quality/$v" ;;  # official voices
-        *) die "unknown voice '$v' (use a Piper voice name such as it_IT-ugo-medium or it_IT-paola-medium)" ;;
-        esac
-        download "$src.onnx" "$MODELS_DIR/voices/$v.onnx"
-        download "$src.onnx.json" "$MODELS_DIR/voices/$v.onnx.json"
-    done
+    # shellcheck disable=SC2086  # one argument per voice
+    AICMD_VOICES_DIR="$MODELS_DIR/voices" "$REPO_DIR/venv/bin/aicmd" voices add $VOICES
 fi
 
 # ── service ─────────────────────────────────────────────────────────────────

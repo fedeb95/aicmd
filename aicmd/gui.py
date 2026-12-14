@@ -5,7 +5,6 @@ with Python on Linux, Windows and macOS, and runs the command as a separate proc
 window shows exactly what the terminal would.
 """
 import codecs
-import locale
 import os
 import queue
 import re
@@ -15,23 +14,24 @@ import threading
 import time
 from pathlib import Path
 
-from . import documents, language
+from . import documents, language, ui
+from .ui import t
 
-ACTIONS = {  # action: (window title, question to ask first, its default answer)
-    "summarize": ("Summary", None, None),
-    "translate": ("Translation", "Translate into which language?", "user-language"),
-    "proofread": ("Proofreading", None, None),
-    "rewrite": ("Rewrite", "Rewrite as… (e.g. formal, shorter, a bullet list)", "formal"),
-    "explain": ("Explanation", None, None),
-    "ask": ("Answer", "What do you want to know about this file?", ""),
-    "describe": ("Description", None, None),
-}
+ACTIONS = ("summarize", "translate", "proofread", "rewrite", "explain", "ask", "describe")
+ASKS_FIRST = ("translate", "rewrite", "ask")  # a question before starting (texts in ui.py)
 MARK = re.compile(r"\[-(.*?)-\]|\{\+(.*?)\+\}", re.S)  # proofread --diff markers
 
 
 def user_language() -> str:
-    code = (locale.getlocale()[0] or os.environ.get("LANG", "en"))[:2].lower()
-    return language.NAMES.get(code, "English")
+    """The system's language, named as the user would type it: 'English', 'italiano'."""
+    code = ui.system_language()
+    if code not in language.NAMES:
+        code = "en"
+    return ui.LANGUAGE_NAMES.get(ui.lang(), {}).get(code) or language.NAMES[code]
+
+
+def default_answer(action: str) -> str:
+    return {"translate": user_language(), "rewrite": t("default.rewrite")}.get(action, "")
 
 
 CUTTABLE = {"summarize", "translate", "rewrite", "explain", "ask"}  # commands with --cut
@@ -71,12 +71,22 @@ def friendly(note: str) -> tuple[str, tuple[int, int] | None, float | None]:
     seconds left when the note says so."""
     m = re.match(r"the input is too long for the model .*?: (.+?) in (\d+) parts(, about [^.]+)?\.", note)
     if m:
-        doing = {"answering for each": "one answer for each of", "explaining each": "explaining each of"}
-        what = doing.get(m.group(1), m.group(1) + " in")
-        return f"Long file: {what} {m.group(2)} parts", (0, int(m.group(2))), seconds(m.group(3) or "")
+        key = f"doing.{m.group(1)}"
+        what = t(key) if key in ui.WORDS[ui.lang()] else t("doing.in", doing=m.group(1))
+        return t("long.file", what=what, parts=m.group(2)), (0, int(m.group(2))), seconds(m.group(3) or "")
     m = re.match(r"part (\d+)/(\d+)(?:, (about .+) left)?", note)
     if m:
-        return f"Part {m.group(1)} of {m.group(2)}", (int(m.group(1)) - 1, int(m.group(2))), seconds(m.group(3) or "")
+        return (t("part", part=m.group(1), parts=m.group(2)), (int(m.group(1)) - 1, int(m.group(2))),
+                seconds(m.group(3) or ""))
+    m = re.match(r"the input is too long for the model: reading only its (first|last) (\d+)%", note)
+    if m:
+        words = t("cut", where=t(f"cut.{m.group(1)}"), percent=m.group(2))
+        return words[:1].upper() + words[1:], None, None
+    m = re.fullmatch(r"(no|\d+) corrections?", note)
+    if m:
+        n = m.group(1)
+        words = t("corrections.0") if n == "no" else t("corrections.1") if n == "1" else t("corrections.n", n=n)
+        return words[:1].upper() + words[1:], None, None
     return note[:1].upper() + note[1:], None, seconds(note)
 
 
@@ -85,21 +95,20 @@ def remaining(deadline: float | None) -> str:
         return ""
     left = deadline - time.monotonic()
     if left <= 5:
-        return "almost done"
-    return f"about {left / 60:.0f} min left" if left >= 90 else f"about {left:.0f} s left"
+        return t("almost.done")
+    return t("min.left", n=f"{left / 60:.0f}") if left >= 90 else t("s.left", n=f"{left:.0f}")
 
 
 def run(action: str, file: Path) -> int:
     import tkinter as tk
     from tkinter import filedialog, messagebox, simpledialog, ttk
 
-    title, question, default = ACTIONS[action]
+    title = t(f"title.{action}")
     root = tk.Tk()
     root.withdraw()
     answer = None
-    if question:
-        default = user_language() if default == "user-language" else default
-        answer = simpledialog.askstring(title, question, initialvalue=default, parent=root)
+    if action in ASKS_FIRST:
+        answer = simpledialog.askstring(title, t(f"ask.{action}"), initialvalue=default_answer(action), parent=root)
         if not answer:
             return 1
 
@@ -115,8 +124,8 @@ def run(action: str, file: Path) -> int:
     status = tk.Label(bottom, anchor="w", justify="left", wraplength=420)
     normal = status.cget("fg")
     progress = ttk.Progressbar(bottom, length=120, mode="determinate")
-    shorter = tk.Button(bottom, text="Read only part of it (faster)")
-    buttons = [tk.Button(bottom, text=label) for label in ("Close", "Save…", "Copy")]
+    shorter = tk.Button(bottom, text=t("button.cut"))
+    buttons = [tk.Button(bottom, text=t(key)) for key in ("button.close", "button.save", "button.copy")]
     bottom.pack(side="bottom", fill="x")
     for b in buttons:
         b.pack(side="right", padx=3)
@@ -209,8 +218,8 @@ def run(action: str, file: Path) -> int:
                         hear(line)
         elapsed = int(time.monotonic() - state["started"])
         if state["open"] or proc.poll() is None:
-            waiting = "the first answer can take a minute on a slow computer" if not state["output"] else ""
-            pieces = [f"Working… {elapsed} s", state["line"] or waiting, remaining(state["deadline"])]
+            waiting = t("first.wait") if not state["output"] else ""
+            pieces = [t("working", seconds=elapsed), state["line"] or waiting, remaining(state["deadline"])]
             status.configure(text="  ·  ".join(p for p in pieces if p), fg=normal)
             root.after(250, poll)
             return
@@ -221,13 +230,13 @@ def run(action: str, file: Path) -> int:
             show_marked(result)
         notes = state["notes"]
         if proc.returncode:
-            status.configure(text=friendly(notes[-1])[0] if notes else f"failed (exit {proc.returncode})",
+            status.configure(text=friendly(notes[-1])[0] if notes else t("failed", code=proc.returncode),
                              fg="#b3261e")
         else:
             # what is still worth knowing at the end, e.g. "reading only its first 60%", "3 corrections"
             lasting = [n for n in notes if not n.startswith(("part ", "reading about ", "the input is too long for the model ("))]
             last = friendly(lasting[-1])[0] if lasting else ""
-            status.configure(text=f"Done in {elapsed} s" + (f"  ·  {last}" if last else ""), fg=normal)
+            status.configure(text=t("done", seconds=elapsed) + (f"  ·  {last}" if last else ""), fg=normal)
 
     def final_text():
         result = "".join(state["output"]).strip()
@@ -240,14 +249,14 @@ def run(action: str, file: Path) -> int:
     def copy():
         root.clipboard_clear()
         root.clipboard_append(final_text())
-        status.configure(text="Copied to the clipboard.", fg=normal)
+        status.configure(text=t("copied"), fg=normal)
 
     def save():
         target = filedialog.asksaveasfilename(parent=root, initialdir=str(file.parent),
                                               initialfile=f"{file.stem} - {title.lower()}.txt")
         if target:
             Path(target).write_text(final_text() + "\n", encoding="utf-8")
-            status.configure(text=f"Saved {Path(target).name}", fg=normal)
+            status.configure(text=t("saved", name=Path(target).name), fg=normal)
 
     def stop():
         if state.get("proc") and state["proc"].poll() is None:
