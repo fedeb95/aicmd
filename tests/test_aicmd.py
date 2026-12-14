@@ -209,10 +209,8 @@ def test_language_is_detected_and_named_in_the_prompt(server):
     assert language.detect("tar -xzvf backup.tgz -C /srv") is None  # unsure: prompt stays generic
     runner.invoke(cli.app, ["summarize"], input="Il gatto dorme sul divano e non vuole mangiare.")
     runner.invoke(cli.app, ["ask", "cosa non va nel log?"], input="error 42")
-    runner.invoke(cli.app, ["recipe", "uova, pomodori, pasta"])
     assert "in Italian" in server[0]["messages"][0]["content"]
     assert server[1]["messages"][0] == {"role": "system", "content": "Answer in Italian."}
-    assert "in Italian" in server[2]["messages"][0]["content"]
 
 
 def test_proofread_shows_word_changes(server, monkeypatch):
@@ -479,3 +477,81 @@ def test_speak_picks_paragraphs(tmp_path, monkeypatch):
     monkeypatch.setattr(speech, "run", lambda paras, voice, out, title, picked: seen.update(paras=paras, picked=picked) or 0.0)
     assert CliRunner().invoke(cli.app, ["speak", str(f), "-p", "2-"]).exit_code == 0
     assert seen == {"paras": ["Uno.", "Due.", "Tre."], "picked": [1, 2]}
+
+
+# ── custom commands ──────────────────────────────────────────────────────────
+import typer  # noqa: E402
+
+RECIPE = {"help": "Propose one recipe from the given ingredients",
+          "prompt": "You are a chef. Propose exactly one recipe that uses only these ingredients.",
+          "input": "argument", "temperature": 0.5, "max_tokens": 600}
+
+
+def custom_app(commands, taken=("summarize",)):
+    app = typer.Typer()
+    app.callback()(lambda: None)  # a group even with one command: commands are called by name
+    cli.add_custom_commands(app, commands, set(taken))
+    return app
+
+
+def test_custom_command_from_an_argument(server):
+    result = runner.invoke(custom_app({"recipe": RECIPE}), ["recipe", "uova, pomodori, pasta"])
+    assert result.exit_code == 0, result.output
+    assert result.output == "Hello world\n"
+    system, user = server[0]["messages"]
+    assert system["content"] == RECIPE["prompt"] + " Answer in Italian."
+    assert user["content"] == "uova, pomodori, pasta"
+    assert server[0]["temperature"] == 0.5 and server[0]["max_tokens"] == 600
+
+
+def test_custom_command_reads_text_with_its_model_and_language(server, tmp_path):
+    app = custom_app({"to-en": {"prompt": "Translate into English.", "lang": "English", "model": "smart"},
+                      "plain": {"prompt": "Fix it.", "lang": "none"}})
+    runner.invoke(app, ["to-en"], input="Il gatto dorme sul divano e non vuole mangiare.")
+    note = tmp_path / "note.txt"
+    note.write_text("Il gatto dorme sul divano e non vuole mangiare.")
+    runner.invoke(app, ["to-en", "-m", "fast", str(note)])
+    runner.invoke(app, ["plain"], input="Il gatto dorme sul divano e non vuole mangiare.")
+    assert server[0]["messages"][0]["content"] == "Translate into English. Answer in English."
+    assert [r["model"] for r in server] == ["smart", "fast", "fast"]
+    assert server[1]["messages"][-1]["content"].startswith("Il gatto")
+    assert server[2]["messages"][0]["content"] == "Fix it."
+
+
+def test_custom_command_without_input(server):
+    runner.invoke(custom_app({"quote": {"prompt": "Tell me a short quote.", "input": "none"}}), ["quote"])
+    assert server[0]["messages"] == [{"role": "user", "content": "Tell me a short quote."}]
+
+
+def test_custom_command_reads_long_input_as_set(small_model):
+    app = custom_app({"errors": {"prompt": "List the errors.", "long_input": "answers"},
+                      "gist": {"prompt": "Summarize.", "long_input": "condense"}})
+    log = "".join(f"line {i} " + ("ERROR disk full" if i == 150 else "ok " * 20) + "\n" for i in range(300))
+    result = runner.invoke(app, ["errors"], input=log)
+    assert result.exit_code == 0, result.output
+    assert "── lines" in result.output and result.output.count("ERROR disk full") == 1
+    result = runner.invoke(app, ["gist"], input=LONG)
+    assert result.exit_code == 0, result.output
+    assert result.output.strip().splitlines()[-1] == "sum(sum(Paragraph))"  # a summary of the summaries
+    small_model.clear()
+    result = runner.invoke(app, ["gist", "--cut"], input=LONG)
+    assert result.exit_code == 0, result.output
+    read = small_model[-1]["messages"][-1]["content"]
+    assert len(read) < len(LONG) and LONG.startswith(read)  # only the start that fits
+
+
+def test_wrong_custom_commands_are_skipped_with_a_warning(capsys):
+    app = custom_app({"summarize": {"prompt": "x"}, "nope": {"prompt": "x", "colour": "red"},
+                      "empty": {"input": "none"}, "Bad Name": {"prompt": "x"},
+                      "hot": {"prompt": "x", "temperature": 9}, "ok": {"prompt": "Fine."}})
+    err = capsys.readouterr().err
+    for words in ("'summarize': aicmd already has", "'nope': unknown setting colour", "'empty': needs a prompt",
+                  "'Bad Name': use lowercase", "'hot': temperature must be"):
+        assert words in err
+    shown = runner.invoke(app, ["--help"]).output
+    assert "ok" in shown and "nope" not in shown and "Custom commands" in shown
+
+
+def test_builtin_names_include_every_command():
+    assert {"summarize", "proofread", "explain", "speak", "window"} <= cli.builtin_commands()
+    assert "recipe" not in cli.builtin_commands()

@@ -141,8 +141,6 @@ CASES = [
      [has("extract", "/srv")]),
     ("explain-error", TEXT, ["explain"], "OSError: [Errno 28] No space left on device: '/var/tmp/build'",
      [has("space|full"), has("disk|device|storage|director|partition")]),
-    ("recipe-it", TEXT, ["recipe", "uova, pomodori, basilico, pasta", "-p", "2"], "",
-     [lang("it"), has("uov", "pasta"), lacks("pollo", "chicken", "carne")]),
     ("describe-cows", IMAGE, ["describe", str(ROOT.parent / "mucche.jpg")], "",
      [has("cow|cattle")]),
     ("describe-books", IMAGE, ["describe", str(ROOT.parent / "image.png")], "",

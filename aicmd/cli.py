@@ -491,27 +491,6 @@ def explain(what: Annotated[Optional[str], typer.Argument(
             else each_part(job, build, text, doing="explaining each", headers=True))
 
 
-@app.command()
-def recipe(ingredients: Annotated[str, typer.Argument(help="Available ingredients, e.g. 'eggs, tomato, pasta'.")],
-           people: Annotated[Optional[int], typer.Option("--people", "-p", help="Number of servings.")] = None,
-           time: Annotated[Optional[str], typer.Option("--time", help="Time constraint, e.g. 'under 20 minutes'.")] = None,
-           lang: Annotated[Optional[str], typer.Option("--lang", help="Answer language (default: same as the ingredients).")] = None,
-           model: Model = None, remote: Remote = False, max_tokens: MaxTokens = 600, timeout: Timeout = None):
-    """Propose one recipe using only the given ingredients."""
-    request = ingredients
-    if people:
-        request += f"\nServings: {people}"
-    if time:
-        request += f"\nTime: {time}"
-    lang = lang or language.name(ingredients)
-    in_lang = f"in {lang}" if lang else "in the same language as the ingredients"
-    build = task("You are a chef. Propose exactly one recipe that uses only these ingredients "
-                 f"(plus water, salt, pepper and oil). Answer {in_lang}, concisely: title, quantities, steps.")
-    job = Job(model=model, remote=remote, max_tokens=max_tokens, timeout=timeout, temperature=0.5)
-    job.expect = language.code(lang)
-    respond(job, lambda: job.show(build(request)))
-
-
 # ── books and speech ─────────────────────────────────────────────────────────
 ChapterOpt = Annotated[Optional[str], typer.Option(
     "--chapter", "-c", help="EPUB books: which chapters, e.g. 3, 3-5 or 1,4 (see aicmd chapters).")]
@@ -667,3 +646,125 @@ def desktop(what: Annotated[str, typer.Argument(help="install or remove")]):
             typer.echo("nothing to remove")
     else:
         fail("say install or remove")
+
+
+# ── custom commands, from ~/.aicmd.yaml ───────────────────────────────────────
+# A custom command is a prompt plus a few settings; it gets the same input reading,
+# language hints, long-input handling and options as the built-in commands.
+CUSTOM_DEFAULTS = {"prompt": None, "help": "", "input": "text", "lang": "auto", "long_input": "parts",
+                   "model": None, "temperature": 0.2, "max_tokens": 512}
+CUSTOM_INPUTS = ("text", "argument", "none")
+CUSTOM_LONG_INPUT = ("parts", "answers", "condense", "cut")
+
+
+class CustomError(ValueError):
+    pass
+
+
+def custom_spec(spec) -> dict:
+    """One custom command's settings, checked, with the defaults filled in."""
+    if not isinstance(spec, dict):
+        raise CustomError("expected its settings below it (prompt: ...)")
+    unknown = sorted(set(spec) - set(CUSTOM_DEFAULTS))
+    if unknown:
+        raise CustomError(f"unknown setting {', '.join(unknown)} (known: {', '.join(CUSTOM_DEFAULTS)})")
+    s = {**CUSTOM_DEFAULTS, **spec}
+    if not isinstance(s["prompt"], str) or not s["prompt"].strip():
+        raise CustomError("needs a prompt")
+    for key, allowed in (("input", CUSTOM_INPUTS), ("long_input", CUSTOM_LONG_INPUT)):
+        if s[key] not in allowed:
+            raise CustomError(f"{key} must be one of {', '.join(allowed)}, not {s[key]!r}")
+    if s["lang"] in (None, False):
+        s["lang"] = "none"
+    if not isinstance(s["lang"], str):
+        raise CustomError("lang must be auto, none or a language name such as Italian")
+    t = s["temperature"]
+    if isinstance(t, bool) or not isinstance(t, (int, float)) or not 0 <= t <= 2:
+        raise CustomError("temperature must be a number from 0 to 2")
+    if isinstance(s["max_tokens"], bool) or not isinstance(s["max_tokens"], int) or s["max_tokens"] < 1:
+        raise CustomError("max_tokens must be a whole number above 0")
+    return s
+
+
+def custom_command(s: dict) -> Callable:
+    """The Typer callback for a custom command with settings *s* (from custom_spec)."""
+
+    def run(text: str, model: Optional[str], remote: bool, max_tokens: int,
+            timeout: Optional[int], cut_input: bool = False) -> None:
+        instruction = s["prompt"].strip()
+        if s["lang"] == "auto":
+            instruction += answer_in(None, text) if text else ""
+            expect = language.detect(text) if text else None
+        elif s["lang"] == "none":
+            expect = None
+        else:
+            instruction += f" Answer in {s['lang']}."
+            expect = language.code(s["lang"])
+        mode = "cut" if cut_input else s["long_input"]
+        job = Job(model=model or (None if remote else s["model"]), remote=remote, max_tokens=max_tokens,
+                  timeout=timeout, temperature=s["temperature"], lists=mode in ("answers", "condense"))
+        job.expect = expect
+        if s["input"] == "none":
+            respond(job, lambda: job.show([{"role": "user", "content": instruction}]))
+            return
+        build = task(instruction)
+        respond(job, {
+            "cut": lambda: cut(job, build, text, "head"),
+            "parts": lambda: each_part(job, build, text, doing="working on it"),
+            "answers": lambda: each_part(job, build, text, doing="answering for each", headers=True),
+            "condense": lambda: condensed(job, build, text, sys.stdout.isatty()),
+        }[mode])
+
+    if s["input"] == "text":
+        def command(file: InputFile = None, model: Model = None, remote: Remote = False, cut_input: Cut = False,
+                    max_tokens: MaxTokens = s["max_tokens"], timeout: Timeout = None):
+            run(read_input(file), model, remote, max_tokens, timeout, cut_input)
+    elif s["input"] == "argument":
+        def command(what: Annotated[str, typer.Argument(help="What to work on.")],
+                    model: Model = None, remote: Remote = False,
+                    max_tokens: MaxTokens = s["max_tokens"], timeout: Timeout = None):
+            if not what.strip():
+                fail("the input is empty")
+            run(what, model, remote, max_tokens, timeout)
+    else:
+        def command(model: Model = None, remote: Remote = False,
+                    max_tokens: MaxTokens = s["max_tokens"], timeout: Timeout = None):
+            run("", model, remote, max_tokens, timeout)
+    return command
+
+
+def add_custom_commands(target: typer.Typer, commands, taken: set) -> None:
+    """Register the custom commands; warn about, and skip, any that are not right."""
+    if not commands:
+        return
+    if not isinstance(commands, dict):
+        note(f"{config.PATH}: commands: expected one entry per command; custom commands skipped")
+        return
+    for name, spec in commands.items():
+        name = str(name)
+        where = f"{config.PATH}: custom command {name!r}"
+        if name in taken:
+            note(f"{where}: aicmd already has a command with that name; skipped")
+            continue
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", name):
+            note(f"{where}: use lowercase letters, digits, - and _ in the name; skipped")
+            continue
+        try:
+            s = custom_spec(spec)
+        except CustomError as e:
+            note(f"{where}: {e}; skipped")
+            continue
+        first_line = s["prompt"].strip().splitlines()[0]
+        target.command(name=name, help=s["help"] or first_line, rich_help_panel="Custom commands")(custom_command(s))
+        taken.add(name)
+
+
+def builtin_commands() -> set:
+    return {c.name or c.callback.__name__.replace("_", "-") for c in app.registered_commands}
+
+
+try:
+    _custom = config.load().get("commands")
+except Exception:  # an unreadable config: the commands that use it will report it
+    _custom = None
+add_custom_commands(app, _custom, builtin_commands())

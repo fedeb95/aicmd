@@ -90,13 +90,15 @@ for now; the window itself is plain Python and should work elsewhere too.
 | `ask` | answers a question, about piped text if any | `cat error.log \| aicmd ask "what went wrong?"` |
 | `explain` | explains a command, an error, a term, a file | `aicmd explain "chmod +x run.sh"` |
 | `describe` | describes an image, or answers about it | `aicmd describe photo.jpg -p "how many cows?"` |
-| `recipe` | proposes a recipe from your ingredients | `aicmd recipe "eggs, tomato, pasta" -p 2` |
 | `speak` | reads text aloud, or saves it as an audio file | `aicmd speak book.epub -c 3 -o ch3.mp3` |
 | `chapters` | lists the chapters of an EPUB book | `aicmd chapters book.epub` |
 | `text` | prints the plain text of a file or of some chapters | `aicmd text book.epub -c 3` |
 | `models` | lists the local models | `aicmd models` |
 | `desktop` | adds or removes the file manager entries | `aicmd desktop install` |
 | `window` | runs a command on a file and shows the answer in a window | `aicmd window summarize report.pdf` |
+
+You can add commands of your own, each a prompt in `~/.aicmd.yaml`: see
+[Custom commands](#custom-commands).
 
 Text commands read a file if you give one, or else what is piped in:
 `cat notes.txt | aicmd summarize` is the same as `aicmd summarize notes.txt`. The answer
@@ -115,7 +117,7 @@ also "corrects" words that were right.
 
 Answers come in the language of your text or question. aicmd recognizes English, Italian,
 Spanish, French, German and Portuguese and tells the model which one to use; small models
-tend to drift into English otherwise. Use `--lang` (on `explain` and `recipe`) to choose.
+tend to drift into English otherwise. Use `--lang` (on `explain`) to choose.
 
 Run `aicmd <command> --help` for all its options. The common ones:
 
@@ -126,7 +128,7 @@ Run `aicmd <command> --help` for all its options. The common ones:
 | `--max-tokens N` | maximum length of the answer |
 | `--timeout S` | seconds to wait before giving up |
 | `--cut` | text commands: for long input, read only the part that fits (see [Long input](#long-input)) |
-| `--lang Italian` | `explain` and `recipe`: the answer language (default: the language of the text) |
+| `--lang Italian` | `explain`: the answer language (default: the language of the text) |
 
 
 ## Books and audio
@@ -215,6 +217,57 @@ journalctl -b | aicmd ask "any errors?" -r            # all of it, online, in se
 
 `--cut` keeps the start of the text, or the end for `ask`, since the latest lines of a log
 usually matter most.
+
+## Custom commands
+
+A custom command is a prompt with a name, kept in `~/.aicmd.yaml` under `commands:`. It
+works like the built-in commands: it reads a file or a pipe, answers in the language of the
+text, reads long input in parts, and takes `-m`, `-r`, `--max-tokens` and `--timeout`
+(and `--cut`, when it reads a file or a pipe). `aicmd --help` lists custom commands under their own heading.
+
+```yaml
+commands:
+  recipe:
+    help: Propose one recipe from the given ingredients
+    prompt: >
+      You are a chef. Propose exactly one recipe that uses only these ingredients
+      (plus water, salt, pepper and oil). Answer concisely: title, quantities, steps.
+    input: argument
+    temperature: 0.5
+    max_tokens: 600
+  commit-msg:
+    prompt: Write a one-line git commit message for this diff.
+    lang: English
+  todo:
+    prompt: List every task or deadline in the following text, one per line.
+    long_input: answers
+```
+
+```bash
+aicmd recipe "uova, pomodori, basilico, pasta"
+git diff --staged | aicmd commit-msg
+aicmd todo minutes.docx
+```
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `prompt` | the instruction; the text goes to the model as a separate message | required |
+| `help` | the line shown in `aicmd --help` | the prompt's first line |
+| `input` | `text`: a file, or what is piped in; `argument`: the text typed after the command; `none`: no input, the prompt alone | `text` |
+| `lang` | `auto`: answer in the language of the input; a language name such as `English`; `none`: say nothing about language | `auto` |
+| `long_input` | input too long for the model: `parts`: each part in turn, the results printed in order (like `translate`); `answers`: one answer per part, headed by its lines (like `ask`); `condense`: the results of the parts are joined and done again (like `summarize`); `cut`: only the start that fits | `parts` |
+| `model` | the local model to use, e.g. `smart` (`-m` overrides it) | `fast` |
+| `temperature` | 0 for steady answers, up to 1 or so for varied ones | `0.2` |
+| `max_tokens` | maximum length of the answer (`--max-tokens` overrides it) | `512` |
+
+Write the prompt as an instruction about "the following text": small models follow that
+best, with the text kept apart from it. Command names use lowercase letters, digits, `-`
+and `_`, and cannot be those of built-in commands. aicmd warns about a custom command that
+is not right and skips it; the others still work. Custom commands are not in the
+right-click menu.
+
+To run your own code before or after the model, use the shell:
+`pdftotext -layout bill.pdf - | aicmd mycommand | tee answer.txt`.
 
 ## Online models (optional)
 
@@ -437,6 +490,9 @@ timeout: 600
 voice: it_IT-ugo-medium        # for speak: a name in voices_dir, or an .onnx path
 voices_dir: ~/models/voices    # set it if you ran setup with another MODELS_DIR
 ```
+
+`commands:` holds your own commands; see [Custom commands](#custom-commands). It cannot be
+set as an environment variable.
 
 ## Uninstall
 
